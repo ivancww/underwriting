@@ -12,7 +12,17 @@
     {label:'Medical', href:'https://ivancww.github.io/medical/?avaEntry=frontend'},
     {label:'Critical Illness', href:'https://ivancww.github.io/critical-illness-/?avaEntry=frontend'}
   ]);
-  const allowedOutcomes = new Set(['標準承保','可考慮標準承保','額外保費','不保事項','擱置受保','拒絕受保','個別核保評估','需進一步核保評估']);
+  // Display mapping only: does not validate or replace the original backend rules.
+  const displayOutcomes = Object.freeze({
+    '標準承保':'預期標準承保',
+    '可考慮標準承保':'可考慮承保，條件待定',
+    '額外保費':'可考慮承保，條件待定',
+    '不保事項':'可能有不保事項',
+    '擱置受保':'可能需要暫緩受保',
+    '拒絕受保':'預期未能承保',
+    '個別核保評估':'需個別核保評估',
+    '需進一步核保評估':'需個別核保評估'
+  });
   function node(doc, tag, className, text) {
     const el = doc.createElement(tag);
     if (className) el.className = className;
@@ -21,7 +31,7 @@
   }
   function createResultsView(doc, data, onNewAssessment) {
     if (!doc || !data || !Array.isArray(data.outcomes) || !data.outcomes.length ||
-      data.outcomes.some(x => !x || typeof x.category !== 'string' || !x.category.trim() || !allowedOutcomes.has(x.outcome))) {
+      data.outcomes.some(x => !x || typeof x.category !== 'string' || !x.category.trim() || !Object.hasOwn(displayOutcomes, x.outcome))) {
       throw new TypeError('An outcome list with recognized outcome types is required');
     }
     const section = node(doc,'section','ava-card results-view');
@@ -30,7 +40,7 @@
     const list = node(doc,'div','results-list');
     for (const result of data.outcomes) {
       const card = node(doc,'article','ava-card result-item');
-      card.append(node(doc,'h2','',result.category), node(doc,'p','result-outcome',result.outcome));
+      card.append(node(doc,'h2','',result.category), node(doc,'p','result-outcome',displayOutcomes[result.outcome]));
       list.append(card);
     }
     section.append(list, node(doc,'p','results-disclaimer','以上只屬初步預期，最終核保結果以保險公司審核為準。'));

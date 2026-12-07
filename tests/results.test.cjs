@@ -31,3 +31,12 @@ test('untrusted supplied strings are rendered as text',()=>{
   const bad='<img src=x onerror=alert(1)>'; const view=createResultsView(doc,{outcomes:[{category:bad,outcome:'個別核保評估'}]});
   assert.equal(view.all('h2')[0].textContent,bad); assert.equal(view.all('img').length,0);
 });
+
+test('all internal outcomes map to the six approved concise labels without details',()=>{
+  const cases=[['標準承保','預期標準承保'],['可考慮標準承保','可考慮承保，條件待定'],['額外保費','可考慮承保，條件待定'],['不保事項','可能有不保事項'],['擱置受保','可能需要暫緩受保'],['拒絕受保','預期未能承保'],['個別核保評估','需個別核保評估'],['需進一步核保評估','需個別核保評估']];
+  for(const [internal,expected] of cases){
+    const view=createResultsView(doc,{outcomes:[{category:'Synthetic X',outcome:internal,loading:'123%',conditions:'secret condition'}]});
+    const text=view.all('p').map(x=>x.textContent).join(' ');
+    assert.ok(text.includes(expected)); assert.ok(!text.includes('123%')); assert.ok(!text.includes('secret condition'));
+  }
+});
