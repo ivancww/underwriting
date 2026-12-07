@@ -1,0 +1,43 @@
+from pathlib import Path
+import os
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from functools import partial
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+handler = partial(SimpleHTTPRequestHandler, directory=str(root))
+server = ThreadingHTTPServer(('127.0.0.1', 0), handler)
+Thread(target=server.serve_forever, daemon=True).start()
+base = f'http://127.0.0.1:{server.server_port}/'
+try:
+    with sync_playwright() as p:
+        browser_path = os.environ.get('CHROMIUM_PATH')
+        browser = p.chromium.launch(**({'executable_path': browser_path} if browser_path else {}), args=['--no-sandbox'])
+        for width, height in [(375,812),(650,900),(651,900),(768,1024),(884,1104),(1000,900),(1001,900),(1024,768)]:
+            page = browser.new_page(viewport={'width': width, 'height': height})
+            page.goto(base, wait_until='networkidle')
+            assert page.get_by_text('先了解你的基本資料').is_visible()
+            assert page.get_by_role('link', name='← 返回 AVA').is_visible()
+            page.locator('#age').fill('40')
+            page.locator('#gender').select_option('female')
+            page.get_by_role('button', name='下一步').click()
+            assert page.get_by_text('疾病目錄及核保準則尚未完成來源核對，暫時未能進行評估。').is_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            page.get_by_role('button', name='← 返回', exact=True).click()
+            assert page.locator('#age').input_value() == '40'
+            assert page.locator('#gender').input_value() == 'female'
+            assert page.evaluate('localStorage.length') == 0
+            page.get_by_role('button', name='Admin', exact=True).click()
+            assert page.get_by_text('管理功能尚未啟用。').is_visible()
+            page.close()
+        for mode in ('admin','user'):
+            page = browser.new_page()
+            page.goto(base + '?avaEntry=' + mode)
+            assert page.get_by_text('此功能尚未啟用').is_visible()
+            assert not page.locator('#age').count()
+            page.close()
+        browser.close()
+        print('PASS: Chromium smoke checks at 8 emulated widths, back state, fail-closed entry, no local storage')
+finally:
+    server.shutdown()

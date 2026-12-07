@@ -1,0 +1,11 @@
+body { margin: 0; min-height: 100vh; }
+.topbar { display:flex; align-items:center; justify-content:space-between; gap:var(--ava-gap-component); padding:var(--ava-page-padding-block) var(--ava-page-padding-right) 0 var(--ava-page-padding-left); flex-wrap:wrap; }
+.topbar small { color:var(--ava-text-secondary); }
+.return { white-space:nowrap; }
+.stepbar { min-height:44px; display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--ava-gap-component); }
+.main-card { max-width:860px; margin:0 auto; }
+.eyebrow { color:var(--ava-color-primary); font-weight:700; }
+h1 { margin-top:0; }
+.basics-grid { margin:var(--ava-gap-section) 0; }
+footer { margin-top:var(--ava-gap-section); }
+[hidden] { display:none !important; }

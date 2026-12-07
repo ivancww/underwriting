@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1762a9">
+  <title>AVA Underwriting</title>
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/components.css">
+  <link rel="stylesheet" href="assets/frontend.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body class="ava-front">
+  <header class="topbar">
+    <div><strong>AVA Underwriting</strong> <small>v1.0.0 · 開發中</small></div>
+    <a class="ava-button ava-button--secondary return" href="https://ivancww.github.io/avaplatform/">← 返回 AVA</a>
+  </header>
+  <main class="ava-container">
+    <div class="stepbar"><button class="ava-button ava-button--secondary" id="back" type="button" hidden>← 返回</button><span id="progress"></span></div>
+    <section class="ava-card main-card" id="entry">
+      <p class="eyebrow">初步核保</p>
+      <h1>先了解你的基本資料</h1>
+      <form id="basics">
+        <div class="ava-grid basics-grid">
+          <div class="ava-field"><label class="ava-label" for="age">年齡</label><input class="ava-input" id="age" type="number" min="0" max="120" inputmode="numeric" required></div>
+          <div class="ava-field"><label class="ava-label" for="gender">性別</label><select class="ava-input" id="gender" required><option value="">請選擇</option><option value="female">女</option><option value="male">男</option></select></div>
+        </div>
+        <button class="ava-button ava-button--primary" type="submit">下一步</button>
+      </form>
+    </section>
+    <section class="ava-card main-card" id="directory" hidden>
+      <p class="eyebrow">健康狀況</p>
+      <h1>選擇健康狀況</h1>
+      <p role="status">疾病目錄及核保準則尚未完成來源核對，暫時未能進行評估。</p>
+    </section>
+  </main>
+  <footer class="ava-container"><button class="ava-button ava-button--subtle" id="admin" type="button">Admin</button><p id="admin-message" role="status" hidden>管理功能尚未啟用。</p></footer>
+</body>
+</html>
