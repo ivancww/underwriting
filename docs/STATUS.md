@@ -22,7 +22,7 @@ The supplied U&I V22-2025.pdf has 285 physical pages. A local layout-text extrac
 - BLOCKED: disease search, multi-select, questionnaires, multi-condition/product evaluation, results, perspective cards and shortcuts. No verified dataset or secure service exists.
 - BLOCKED: Admin functionality, official read/write authorization and Sheet synchronization. Requires the reviewed `ava-admin-session-v1` integration and a trusted private service. A query parameter is not authorization.
 - BLOCKED: restricted Sheet/GAS setup and deployment; no approved secure execution environment or authorization for transferring derived confidential content to a backend has been established. The helper is an unexecuted template, not a complete GAS project.
-- BLOCKED: GitHub CI results: a synthetic Node test workflow has been added, but its remote execution has not yet been confirmed.
+- PASS: GitHub Actions synthetic Node checks for commit `6f4c953fcfb4e6ff4214dd928104e600e6e9a0e5` (push run 47749199675 and pull request run 47749201420). Always recheck the newest PR HEAD after further commits; Python extraction and browser checks are not part of this CI workflow.
 - BLOCKED: browser QA. The local Chromium executable is absent; attempted Playwright installation was denied by the environment network proxy (HTTP 403); the cloud browser could not reach the local preview. The smoke script has not passed.
 - BLOCKED: PWA, app-shell updates, forced-update gate, release notes/history, User Edit, verified live production destinations, physical devices, integration and production QA. No claim of compliance or deployability is made.
 
