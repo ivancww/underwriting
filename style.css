@@ -9,3 +9,10 @@ h1 { margin-top:0; }
 .basics-grid { margin:var(--ava-gap-section) 0; }
 footer { margin-top:var(--ava-gap-section); }
 [hidden] { display:none !important; }
+/* Results component is not connected until the secure service is ready. */
+.results-list, .results-shortcuts, .perspective-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--ava-gap-component); }
+.results-list, .perspectives, .results-shortcuts { margin:var(--ava-gap-section) 0; }
+.results-view h2, .results-view h3 { overflow-wrap:anywhere; }
+.results-view p { overflow-wrap:anywhere; }
+.perspectives summary { cursor:pointer; min-height:44px; font-weight:700; }
+@media (max-width:650px) { .results-list, .results-shortcuts { grid-template-columns:1fr; } }

@@ -1,0 +1,22 @@
+name: Validate synthetic prototypes
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  synthetic-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check ui/results.js
+          node --check engine/evaluator.cjs
+          node --check engine/questions.cjs
+      - name: Run synthetic tests
+        run: node --test tests/*.test.cjs
