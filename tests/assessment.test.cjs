@@ -30,3 +30,8 @@ test('malformed nested visibility fails closed rather than hiding a required que
 test('a source-backed questionless lookup can be submitted without fake answers',async()=>{
  let submitted;const c=createAssessment({directory:async()=>[],questions:async()=>[],evaluate:async x=>(submitted=x)});const state=await c.select(['d']);assert.equal(state.ready,true);await c.evaluate();assert.deepEqual(submitted,{diseaseIds:['d'],answers:{}});
 });
+
+test('explicit unknown skips unresolved dependent prompts without blocking lookup',()=>{
+ const qs=[{id:'q',prompt:'Question',type:'choice',required:true,options:[{label:'Unknown',value:'not_sure',indeterminate:true}]},{id:'b',prompt:'Dependent',type:'date',required:true,when:{op:'eq',field:'q',value:'yes'}}];
+ const state=questionState(qs,{q:'not_sure'});assert.equal(state.ready,true);assert.deepEqual(state.visible.map(q=>q.id),['q']);assert.equal(state.answers.q,'not_sure');
+});

@@ -14,6 +14,12 @@
   ]);
   // Display mapping only: does not validate or replace the original backend rules.
   const displayOutcomes = Object.freeze({
+    '預期標準承保':'預期標準承保',
+    '可考慮承保，條件待定':'可考慮承保，條件待定',
+    '可能有不保事項':'可能有不保事項',
+    '可能需要暫緩受保':'可能需要暫緩受保',
+    '預期未能承保':'預期未能承保',
+    '需個別核保評估':'需個別核保評估',
     '標準承保':'預期標準承保',
     '可考慮標準承保':'可考慮承保，條件待定',
     '額外保費':'可考慮承保，條件待定',

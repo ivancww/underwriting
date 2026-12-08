@@ -41,13 +41,13 @@
     return null;
   }
   function questionState(questions, answers) {
-    const visible = [], clean = Object.create(null), seen = new Set();
-    let ready = true;
+    const visible = [], clean = Object.create(null), conditionAnswers = Object.create(null), seen = new Set();
+    let ready = true, unknownSeen = false;
     for (const q of questions) {
       if (!q || typeof q.id !== 'string' || !q.id || typeof q.prompt !== 'string' || !q.prompt.trim() || seen.has(q.id) || !['choice','date','number'].includes(q.type) || typeof q.required !== 'boolean' || (q.type === 'choice' && (!Array.isArray(q.options) || !q.options.length || q.options.some(o => !o || typeof o.value !== 'string' || !o.value || typeof o.label !== 'string' || !o.label.trim()) || new Set(q.options.map(o => o.value)).size !== q.options.length))) throw new TypeError('Invalid question');
       seen.add(q.id);
-      const condition = matches(q.when, clean);
-      if (condition === null) { ready = false; continue; }
+      const condition = matches(q.when, conditionAnswers);
+      if (condition === null) { if (!unknownSeen) ready = false; continue; }
       if (!condition) continue;
       visible.push(q);
       const value = answers[q.id];
@@ -58,7 +58,11 @@
       if (q.type === 'date') valid = isDate(value);
       if (!valid) { ready = false; continue; }
       clean[q.id] = value;
-      if (value === 'unknown') ready = false;
+      const option = q.type === 'choice' ? q.options.find(o=>o.value===value) : null;
+      const unknown = !!option && option.indeterminate === true;
+      conditionAnswers[q.id] = unknown ? 'unknown' : value;
+      if (unknown) unknownSeen = true;
+      if (value === 'unknown' && !unknown) ready = false;
     }
     return {visible, answers:{...clean}, ready};
   }
