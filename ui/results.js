@@ -43,7 +43,9 @@
       card.append(node(doc,'h2','',result.category), node(doc,'p','result-outcome',displayOutcomes[result.outcome]));
       list.append(card);
     }
-    section.append(list, node(doc,'p','results-disclaimer','以上只屬初步預期，最終核保結果以保險公司審核為準。'));
+    section.append(list);
+    if (data.multipleConditions === true) section.append(node(doc,'p','results-disclaimer','各項狀況分別查閱；多項狀況的合併影響需個別核保評估。'));
+    section.append(node(doc,'p','results-disclaimer','以上只屬初步預期，最終核保結果以保險公司審核為準。'));
     // Only show disease-specific copy when separately supplied. Do not invent it.
     if (Array.isArray(data.perspectives) && data.perspectives.length) {
       if (data.perspectives.some(p => !p || [p.disease,p.doctor,p.insurer].some(v => typeof v !== 'string' || !v.trim()))) throw new TypeError('Incomplete disease perspective');

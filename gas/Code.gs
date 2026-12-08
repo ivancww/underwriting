@@ -119,6 +119,7 @@ function evaluateRelease_(request, release) {
 // null means unknown; never turn missing input or unsupported predicates into false.
 function matchCondition_(p, answers, depth) {
   if (!p || typeof p !== 'object' || Array.isArray(p) || depth > 16) return null;
+  if (p.op === 'always') return Object.keys(p).length === 1 ? true : null;
   if (p.op === 'all' || p.op === 'any') {
     if (!Array.isArray(p.items) || !p.items.length || p.items.length > 100) return null;
     const states = p.items.map(x => matchCondition_(x, answers, depth + 1));
@@ -158,11 +159,11 @@ function validIsoDate_(value) {
  * The caller must authenticate and load a complete release before using this.
  * No raw customer answers or rules are persisted or logged here.
  */
-function validateQuestionnaire_(diseaseIds, answers, questions) {
+function validateQuestionnaire_(diseaseIds, answers, questions, noQuestionIds = []) {
   if (!Array.isArray(diseaseIds) || !diseaseIds.length || diseaseIds.length > 20 || diseaseIds.some(x => typeof x !== 'string' || !x) || new Set(diseaseIds).size !== diseaseIds.length || !answers || typeof answers !== 'object' || Array.isArray(answers) || !Array.isArray(questions)) throw Error('INVALID');
   const selected = new Set(diseaseIds), seen = new Set(), clean = Object.create(null);
   const selectedQuestions = questions.filter(q => q && selected.has(q.diseaseId));
-  if (diseaseIds.some(id => !selectedQuestions.some(q => q.diseaseId === id))) throw Error('INVALID');
+  if (!Array.isArray(noQuestionIds) || diseaseIds.some(id => !selectedQuestions.some(q => q.diseaseId === id) && !noQuestionIds.includes(id))) throw Error('INVALID');
   for (const q of selectedQuestions) {
     if (typeof q.id !== 'string' || !q.id || seen.has(q.id) || !['choice','date','number'].includes(q.type) || typeof q.required !== 'boolean' || q.status !== 'active' || q.verified !== true) throw Error('INVALID');
     seen.add(q.id);
@@ -185,10 +186,29 @@ function validateQuestionnaire_(diseaseIds, answers, questions) {
 /** Only call with a release from an authenticated, version-pinned loader. */
 function evaluateQuestionnaire_(request, release) {
   if (!request || !release || release.status !== 'active' || !Array.isArray(release.questions) || !Array.isArray(release.products) || !release.products.length || release.products.some(p => !p || typeof p.id !== 'string' || !p.id || typeof p.label !== 'string' || !p.label.trim()) || new Set(release.products.map(p => p.id)).size !== release.products.length) throw Error('INVALID');
+  // Report each condition independently. The PDF does not define how to
+  // combine multiple conditions, so do not synthesize an overall decision.
+  if (Array.isArray(request.diseaseIds) && request.diseaseIds.length > 1) {
+    if (request.diseaseIds.length > 20 || new Set(request.diseaseIds).size !== request.diseaseIds.length || request.diseaseIds.some(id => typeof id !== 'string' || !id) || !request.answers || typeof request.answers !== 'object' || Array.isArray(request.answers) || !Array.isArray(release.diseases) || !Array.isArray(release.rules)) throw Error('INVALID');
+    const combined = [];
+    for (const id of request.diseaseIds) {
+      const disease = release.diseases.find(d => d && d.id === id);
+      if (!disease || typeof disease.nameZh !== 'string' || !disease.nameZh.trim()) throw Error('INVALID');
+      const productIds = new Set(release.rules.filter(r => r && r.diseaseId === id).map(r => r.productId));
+      const products = release.products.filter(p => productIds.has(p.id));
+      if (!products.length) throw Error('INVALID');
+      let outcomes;
+      try { outcomes = evaluateQuestionnaire_({diseaseIds:[id],answers:request.answers},{...release,products}).outcomes; }
+      catch (_) { outcomes = products.map(p=>({category:p.label,outcome:'需進一步核保評估'})); }
+      for (const row of outcomes) combined.push({category:disease.nameZh + ' — ' + row.category,outcome:row.outcome});
+    }
+    return {outcomes:combined,multipleConditions:true};
+  }
   // A declared unknown is never evidence of a negative or normal finding.
   // Even a stale hidden unknown can only force a conservative fallback.
   if (request.answers && typeof request.answers === 'object' && !Array.isArray(request.answers) && Array.isArray(request.diseaseIds) && release.questions.some(q => request.diseaseIds.includes(q.diseaseId) && Array.isArray(q.options) && q.options.some(o => o && typeof o === 'object' && o.indeterminate === true && request.answers[q.id] === o.value))) return {outcomes:release.products.map(p=>({category:p.label,outcome:'需進一步核保評估'}))};
-  const answers = validateQuestionnaire_(request.diseaseIds, request.answers, release.questions);
+  const noQuestionIds = Array.isArray(release.diseases) ? release.diseases.filter(d=>d && d.complete === true && d.noQuestions === true).map(d=>d.id) : [];
+  const answers = validateQuestionnaire_(request.diseaseIds, request.answers, release.questions, noQuestionIds);
   const outcomes = evaluateRelease_({diseaseIds:request.diseaseIds, productIds:release.products.map(p => p.id), answers}, release);
   return {outcomes:outcomes.map((result, i) => ({category:release.products[i].label, outcome:result.outcome}))};
 }
@@ -222,8 +242,8 @@ function loadRelease_(workbook, version, selectedIds) {
   function page(v) { const raw=text(v); const match=/^PDF第([0-9]+)頁(?:（印刷第[0-9]+頁）)?$/.exec(raw); const n = match ? Number(match[1]) : (/^[0-9]+$/.test(raw) ? Number(raw) : NaN); if (!Number.isInteger(n) || n < 1 || n > 285) throw Error('INVALID'); return n; }
   function condition(v) { try { const p = JSON.parse(String(v)); if (!p || typeof p !== 'object' || Array.isArray(p)) throw Error(); return p; } catch (_) { throw Error('INVALID'); } }
   if (selectedIds !== undefined && (!Array.isArray(selectedIds) || !selectedIds.length || selectedIds.length > 20 || selectedIds.some(x=>typeof x!=='string' || !x) || new Set(selectedIds).size!==selectedIds.length)) throw Error('INVALID');
-  const directory = sheetRows_(workbook,'疾病目錄',['疾病ID','分類ID','中文名稱','英文名稱','來源版本','PDF頁碼','狀態'],['規則完整性']).filter(r=>r['狀態']===active && String(r['來源版本'])===version && (selectedIds === undefined || selectedIds.includes(text(r['疾病ID']))));
-  const diseases = directory.map(r => { page(r['PDF頁碼']); return {id:text(r['疾病ID']),categoryId:text(r['分類ID']),nameZh:text(r['中文名稱']),nameEn:text(r['英文名稱']),complete:r['規則完整性']==='完整'}; });
+  const directory = sheetRows_(workbook,'疾病目錄',['疾病ID','分類ID','中文名稱','英文名稱','來源版本','PDF頁碼','狀態'],['規則完整性','無需提問']).filter(r=>r['狀態']===active && String(r['來源版本'])===version && (selectedIds === undefined || selectedIds.includes(text(r['疾病ID']))));
+  const diseases = directory.map(r => { page(r['PDF頁碼']); return {id:text(r['疾病ID']),categoryId:text(r['分類ID']),nameZh:text(r['中文名稱']),nameEn:text(r['英文名稱']),complete:r['規則完整性']==='完整',noQuestions:r['無需提問']==='是'}; });
   if (selectedIds && selectedIds.some(id=>!diseases.some(d=>d.id===id))) throw Error('INVALID');
   unique(diseases.map(x=>x.id)); if (!diseases.length || diseases.some(x=>!x.nameZh)) throw Error('INVALID');
   const diseaseIds = new Set(diseases.map(x=>x.id));
@@ -255,7 +275,7 @@ function loadRelease_(workbook, version, selectedIds) {
     else throw Error('INVALID');
     return {id,diseaseId,prompt,type,required,when,options:opts,status:'active',verified:true};
   });
-  unique(questions.map(x=>x.id)); if (diseases.some(d=>!questions.some(q=>q.diseaseId===d.id))) throw Error('INVALID');
+  unique(questions.map(x=>x.id)); if (diseases.some(d=>d.noQuestions ? questions.some(q=>q.diseaseId===d.id) : !questions.some(q=>q.diseaseId===d.id))) throw Error('INVALID');
   const ruleRows=sheetRows_(workbook,'核保準則',['規則ID','疾病ID','產品ID','條件','結果','例外','來源版本','PDF頁碼','狀態','審核人','批准人']).filter(r=>diseaseIds.has(text(r['疾病ID'])) && String(r['來源版本'])===version);
   if (!ruleRows.length) throw Error('INVALID');
   const productIds = new Set(ruleRows.map(r=>text(r['產品ID'])).filter(Boolean));

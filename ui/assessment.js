@@ -71,7 +71,7 @@
       async select(ids) {
         if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== 'string' || !id) || new Set(ids).size !== ids.length) throw new TypeError('Invalid selection');
         const result = await service.questions([...ids]);
-        if (!Array.isArray(result) || !result.length) throw new TypeError('Invalid questions');
+        if (!Array.isArray(result)) throw new TypeError('Invalid questions');
         questionState(result, {});
         selected = [...ids]; questions = result; answers = {};
         return questionState(questions, answers);

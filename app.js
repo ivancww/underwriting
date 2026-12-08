@@ -28,6 +28,7 @@
   function displayQuestions(state) {
     questionState = state;
     qlist.replaceChildren();
+    if (!state.visible.length && state.ready) qlist.append(node('p','這項資料毋須額外問題。'));
     for (const q of state.visible) {
       const field = node('div', undefined, 'ava-field question-field');
       const label = node('label', q.prompt, 'ava-label');

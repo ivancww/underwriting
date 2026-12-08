@@ -27,3 +27,6 @@ test('conditional numeric, negated and date operators follow server semantics',(
 });
 
 test('malformed nested visibility fails closed rather than hiding a required question',()=>{const q=[{id:'x',prompt:'X',type:'number',required:true,when:{op:'not'}}];assert.equal(questionState(q,{}).ready,false);});
+test('a source-backed questionless lookup can be submitted without fake answers',async()=>{
+ let submitted;const c=createAssessment({directory:async()=>[],questions:async()=>[],evaluate:async x=>(submitted=x)});const state=await c.select(['d']);assert.equal(state.ready,true);await c.evaluate();assert.deepEqual(submitted,{diseaseIds:['d'],answers:{}});
+});

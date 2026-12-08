@@ -25,3 +25,9 @@ test('explicit unknown option values always fall back and metadata is mandatory'
 test('unmapped draft product blocks favorable output only for its own disease',()=>{const t=fixture();t['核保準則'].push(['draft','d','missing-product','prose','','',version,1,'待核實']);const release=c.loadRelease_(workbook(t),version,['d']);assert.equal(c.evaluateQuestionnaire_({diseaseIds:['d'],answers:{q:'yes'}},release).outcomes[0].outcome,'需進一步核保評估');});
 test('unrelated disease unmapped draft cannot block selected disease',()=>{const t=fixture();t['疾病目錄'].push(['other','c','Other','',version,1,'待核實','']);t['核保準則'].push(['other-draft','other','missing-product','prose','','',version,1,'待核實']);const release=c.loadRelease_(workbook(t),version,['d']);assert.equal(c.evaluateQuestionnaire_({diseaseIds:['d'],answers:{q:'yes'}},release).outcomes[0].outcome,'標準承保');});
 test('unsupported product applicability blocks favorable result rather than leaking it',()=>{const t=fixture();t['產品分類'].push(['p2','test','Product 2','unsupported',...source]);t['核保準則'].push(['r2','d','p2','prose','','',version,1,'待核實']);const release=c.loadRelease_(workbook(t),version,['d']);assert.equal(c.evaluateQuestionnaire_({diseaseIds:['d'],answers:{q:'yes'}},release).outcomes[0].outcome,'需進一步核保評估');});
+
+test('explicit complete questionless source can be looked up without fabricated questions',()=>{
+ const t=fixture();t['疾病目錄'][0].push('無需提問');t['疾病目錄'][1].push('是');t['疾病提問'].splice(1);t['提問選項'].splice(1);t['核保準則'][1][3]=JSON.stringify({op:'always'});t['核保準則'][1][4]='個別核保評估';
+ const release=c.loadRelease_(workbook(t),version,['d']);assert.equal(c.presentationQuestions_(release,['d']).length,0);assert.equal(c.evaluateQuestionnaire_({diseaseIds:['d'],answers:{}},release).outcomes[0].outcome,'個別核保評估');
+ t['疾病目錄'][1][8]='';assert.throws(()=>c.loadRelease_(workbook(t),version,['d']));
+});

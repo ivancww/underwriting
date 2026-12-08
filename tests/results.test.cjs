@@ -40,3 +40,8 @@ test('all internal outcomes map to the six approved concise labels without detai
     assert.ok(text.includes(expected)); assert.ok(!text.includes('123%')); assert.ok(!text.includes('secret condition'));
   }
 });
+
+test('multiple-condition result explicitly requires individual combined assessment',()=>{
+ const view=createResultsView(doc,{outcomes:[{category:'Example',outcome:'標準承保'}],multipleConditions:true});
+ assert.ok(view.all('p').some(e=>e.textContent.includes('合併影響需個別核保評估')));
+});
