@@ -9,3 +9,5 @@ test('structured source checked synthetic match returns a result',()=>assert.equ
 test('unknowns, conflicting matches, inactive data and multiple diseases fail closed',()=>{
  for(const [r,d] of [[{...req,answers:{}},release],[req,{...release,rules:[rule,rule]}],[req,{...release,rules:[{...rule,verified:false}]}],[{...req,diseaseIds:['d','d2']},release],[req,{...release,rules:[{...rule,condition:{op:'date',field:'q',value:'yes'}}]}]]) assert.equal(out(r,d),'需進一步核保評估');
 });
+
+test('unhandled exception cannot produce a favorable outcome',()=>{ for (const extra of [{exception:'unreviewed'},{exceptionId:'exception-1'}]) assert.equal(out(req,{...release,rules:[{...rule,...extra}]}),'需進一步核保評估'); });
