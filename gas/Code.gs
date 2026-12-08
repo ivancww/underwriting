@@ -12,7 +12,9 @@ function jsonResponse_(data) {
 function doGet() { return jsonResponse_({success:false,error:'UNAVAILABLE'}); }
 function doPost(e) {
   try {
-    const payload = JSON.parse(e && e.postData && e.postData.contents || '{}');
+    const raw = e && e.postData && e.postData.contents;
+    if (typeof raw !== 'string' || raw.length > 16384) throw Error('DENIED');
+    const payload = JSON.parse(raw);
     if (!['adminStatus','adminDirectory'].includes(payload.action) || typeof payload.adminSessionProof !== 'string' || !payload.adminSessionProof || payload.adminSessionProof.length > 4096) throw Error('DENIED');
     authorizeAdmin_(payload.adminSessionProof);
     const id = PropertiesService.getScriptProperties().getProperty('UNDERWRITING_SHEET_ID');
