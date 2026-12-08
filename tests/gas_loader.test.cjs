@@ -37,3 +37,5 @@ test('source-checked version and rule do not require additional reviewer or appr
  t['核保準則'][0]=t['核保準則'][0].slice(0,9);t['核保準則'][1]=t['核保準則'][1].slice(0,9);
  const release=c.loadRelease_(workbook(t),version,['d']);assert.equal(c.evaluateQuestionnaire_({diseaseIds:['d'],answers:{q:'yes'}},release).outcomes[0].outcome,'標準承保');
 });
+
+test('source page ranges are bounded and ordered',()=>{const t=fixture();t['疾病提問'][1][6]='PDF第80–81頁';assert.equal(c.loadRelease_(workbook(t),version,['d']).questions.length,1);t['疾病提問'][1][6]='PDF第81–80頁';assert.throws(()=>c.loadRelease_(workbook(t),version,['d']));});

@@ -237,7 +237,7 @@ function loadRelease_(workbook, version, selectedIds) {
   }
   function text(v) { return String(v == null ? '' : v).trim(); }
   function unique(items) { if (items.some(x => !x) || new Set(items).size !== items.length) throw Error('INVALID'); }
-  function page(v) { const raw=text(v); const match=/^PDF第([0-9]+)頁(?:（印刷第[0-9]+頁）)?$/.exec(raw); const n = match ? Number(match[1]) : (/^[0-9]+$/.test(raw) ? Number(raw) : NaN); if (!Number.isInteger(n) || n < 1 || n > 285) throw Error('INVALID'); return n; }
+  function page(v) { const raw=text(v); const match=/^PDF第([0-9]+)(?:[–-]([0-9]+))?頁(?:（印刷第[0-9]+頁）)?$/.exec(raw); const n = match ? Number(match[1]) : (/^[0-9]+$/.test(raw) ? Number(raw) : NaN); const end=match && match[2] ? Number(match[2]) : n; if (!Number.isInteger(n) || n < 1 || n > 285 || !Number.isInteger(end) || end < n || end > 285) throw Error('INVALID'); return n; }
   function condition(v) { try { const p = JSON.parse(String(v)); if (!p || typeof p !== 'object' || Array.isArray(p)) throw Error(); return p; } catch (_) { throw Error('INVALID'); } }
   if (selectedIds !== undefined && (!Array.isArray(selectedIds) || !selectedIds.length || selectedIds.length > 20 || selectedIds.some(x=>typeof x!=='string' || !x) || new Set(selectedIds).size!==selectedIds.length)) throw Error('INVALID');
   const directory = sheetRows_(workbook,'疾病目錄',['疾病ID','分類ID','中文名稱','英文名稱','來源版本','PDF頁碼','狀態'],['規則完整性','無需提問']).filter(r=>r['狀態']===active && String(r['來源版本'])===version && (selectedIds === undefined || selectedIds.includes(text(r['疾病ID']))));
