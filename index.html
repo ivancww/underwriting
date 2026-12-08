@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="assets/components.css">
   <link rel="stylesheet" href="assets/frontend.css">
   <link rel="stylesheet" href="style.css">
+  <script src="ui/assessment.js" defer></script>
+  <script src="ui/results.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body class="ava-front">
@@ -32,8 +34,14 @@
     <section class="ava-card main-card" id="directory" hidden>
       <p class="eyebrow">健康狀況</p>
       <h1>選擇健康狀況</h1>
-      <p role="status">疾病目錄及核保準則尚未完成來源核對，暫時未能進行評估。</p>
+      <p id="directory-status" role="status"></p>
+      <form id="disease-form" hidden><fieldset><legend>健康狀況</legend><div id="disease-list" class="disease-list"></div></fieldset><button class="ava-button ava-button--primary" type="submit">下一步</button></form>
     </section>
+    <section class="ava-card main-card" id="questions" hidden>
+      <p class="eyebrow">健康問題</p><h1>請回答以下問題</h1>
+      <form id="question-form"><div id="question-list"></div><p id="question-status" role="status"></p><button class="ava-button ava-button--primary" type="submit">查看初步結果</button></form>
+    </section>
+    <section id="results" hidden></section>
   </main>
   <footer class="ava-container"><button class="ava-button ava-button--subtle" id="admin" type="button">Admin</button><p id="admin-message" role="status" hidden>管理功能尚未啟用。</p></footer>
 </body>

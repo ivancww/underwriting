@@ -2,7 +2,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {createAssessment,questionState}=require('../ui/assessment.js');
-const questions=[{id:'a',type:'choice',required:true,options:[{value:'yes'},{value:'no'}]},{id:'b',type:'date',required:true,when:{op:'eq',field:'a',value:'yes'}}];
+const questions=[{id:'a',prompt:'A',type:'choice',required:true,options:[{value:'yes',label:'Yes'},{value:'no',label:'No'}]},{id:'b',prompt:'B',type:'date',required:true,when:{op:'eq',field:'a',value:'yes'}}];
 test('conditional answers are discarded when hidden and invalid dates block evaluation',()=>{
  assert.equal(questionState(questions,{a:'yes',b:'2023-02-29'}).ready,false);
  assert.deepEqual(questionState(questions,{a:'no',b:'2024-02-29'}).answers,{a:'no'});
@@ -17,3 +17,5 @@ test('incomplete and malformed questions fail closed',async()=>{
  await c.select(['d']); await assert.rejects(c.evaluate(),/Incomplete/);
  assert.throws(()=>questionState([questions[0],questions[0]],{}),/Invalid/);
 });
+
+test('unresolved visibility never enables evaluation',()=>{ assert.equal(questionState([{id:'optional',prompt:'Optional',type:'choice',required:false,options:[{value:'yes',label:'Yes'}]}, {id:'dependent',prompt:'Dependent',type:'date',required:true,when:{op:'eq',field:'optional',value:'yes'}}],{}).ready,false); });

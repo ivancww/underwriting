@@ -37,6 +37,28 @@ try:
             assert page.get_by_text('此功能尚未啟用').is_visible()
             assert not page.locator('#age').count()
             page.close()
+        page = browser.new_page(viewport={'width': 375, 'height': 812})
+        page.add_init_script("""window.AvaUnderwritingService = {
+          directory: async () => [{id:'d1',nameZh:'Synthetic A'},{id:'d2',nameZh:'Synthetic B'}],
+          questions: async ids => [{id:'a',prompt:'Synthetic question',type:'choice',required:true,options:[{value:'yes',label:'Yes'},{value:'no',label:'No'}]}, {id:'b',prompt:'Synthetic date',type:'date',required:true,when:{op:'eq',field:'a',value:'yes'}}],
+          evaluate: async payload => { window.submitted = payload; return {outcomes:[{category:'Synthetic',outcome:'個別核保評估'}]}; }
+        };""")
+        page.goto(base)
+        page.locator('#age').fill('40'); page.locator('#gender').select_option('female')
+        page.locator('#basics button').click()
+        page.get_by_label('Synthetic A').check(); page.get_by_label('Synthetic B').check()
+        page.locator('#disease-form button').click()
+        page.get_by_label('Synthetic question').select_option('yes')
+        page.get_by_label('Synthetic date').fill('2024-02-29')
+        page.get_by_label('Synthetic question').select_option('no')
+        assert page.get_by_label('Synthetic date').count() == 0
+        page.get_by_role('button', name='查看初步結果').click()
+        assert page.get_by_text('需個別核保評估').is_visible()
+        assert page.evaluate('window.submitted.diseaseIds') == ['d1','d2']
+        assert page.evaluate('window.submitted.answers') == {'a':'no'}
+        assert page.get_by_role('link', name='Medical').is_visible()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.close()
         browser.close()
         print('PASS: Chromium smoke checks at 8 emulated widths, back state, fail-closed entry, no local storage')
 finally:

@@ -64,3 +64,47 @@ function readVerifiedDirectory_(workbook) {
   }
   return result;
 }
+
+/**
+ * Internal evaluator for a structured, source-checked release. This is not an
+ * endpoint: the customer identity contract and release loader are not yet
+ * available. Never pass raw Sheet prose to this function as executable rules.
+ */
+function evaluateRelease_(request, release) {
+  const fallback = '需進一步核保評估';
+  const allowed = ['標準承保','可考慮標準承保','額外保費','不保事項','擱置受保','拒絕受保','個別核保評估','需進一步核保評估'];
+  if (!request || !Array.isArray(request.productIds) || !request.productIds.length || request.productIds.some(x => typeof x !== 'string' || !x) || new Set(request.productIds).size !== request.productIds.length) throw Error('INVALID');
+  const defaults = () => request.productIds.map(productId => ({productId, outcome:fallback}));
+  if (!Array.isArray(request.diseaseIds) || request.diseaseIds.length !== 1 || typeof request.diseaseIds[0] !== 'string' || !request.diseaseIds[0] || !request.answers || typeof request.answers !== 'object' || Array.isArray(request.answers) || !release || release.status !== 'active' || typeof release.sourceVersion !== 'string' || !release.sourceVersion || !Array.isArray(release.rules)) return defaults();
+  return request.productIds.map(productId => {
+    const rules = release.rules.filter(r => r && r.diseaseId === request.diseaseIds[0] && r.productId === productId);
+    if (!rules.length || rules.some(r => r.status !== 'active' || r.verified !== true || r.sourceVersion !== release.sourceVersion || !Number.isInteger(r.sourcePage) || r.sourcePage < 1 || typeof r.reviewer !== 'string' || !r.reviewer.trim() || !allowed.includes(r.outcome) || !r.condition || typeof r.condition !== 'object')) return {productId,outcome:fallback};
+    const states = rules.map(r => matchCondition_(r.condition, request.answers, 0));
+    if (states.includes(null)) return {productId,outcome:fallback};
+    const matches = rules.filter((_, i) => states[i] === true);
+    return {productId,outcome:matches.length === 1 ? matches[0].outcome : fallback};
+  });
+}
+// null means unknown; never turn missing input or unsupported predicates into false.
+function matchCondition_(p, answers, depth) {
+  if (!p || typeof p !== 'object' || Array.isArray(p) || depth > 16) return null;
+  if (p.op === 'all' || p.op === 'any') {
+    if (!Array.isArray(p.items) || !p.items.length || p.items.length > 100) return null;
+    const states = p.items.map(x => matchCondition_(x, answers, depth + 1));
+    if (p.op === 'all') return states.includes(false) ? false : states.includes(null) ? null : true;
+    return states.includes(true) ? true : states.includes(null) ? null : false;
+  }
+  if (p.op === 'not') { const x = matchCondition_(p.item, answers, depth + 1); return x === null ? null : !x; }
+  if (typeof p.field !== 'string' || !Object.prototype.hasOwnProperty.call(answers, p.field)) return null;
+  const a = answers[p.field], b = p.value;
+  const scalar = x => typeof x === 'string' || typeof x === 'boolean' || (typeof x === 'number' && Number.isFinite(x));
+  if (!scalar(a) || !scalar(b) || a === '' || a === 'unknown' || typeof a !== typeof b) return null;
+  if (p.op === 'eq') return a === b;
+  if (p.op === 'ne') return a !== b;
+  if (typeof a !== 'number') return null;
+  if (p.op === 'lt') return a < b;
+  if (p.op === 'lte') return a <= b;
+  if (p.op === 'gt') return a > b;
+  if (p.op === 'gte') return a >= b;
+  return null;
+}

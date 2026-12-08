@@ -16,3 +16,8 @@ footer { margin-top:var(--ava-gap-section); }
 .results-view p { overflow-wrap:anywhere; }
 .perspectives summary { cursor:pointer; min-height:44px; font-weight:700; }
 @media (max-width:650px) { .results-list, .results-shortcuts { grid-template-columns:1fr; } }
+.disease-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin:16px 0 24px; }
+.disease-option { display:flex; align-items:center; gap:10px; min-height:44px; }
+.disease-option input { width:20px; height:20px; }
+.question-field { margin:20px 0; }
+#disease-form fieldset { border:0; padding:0; }
