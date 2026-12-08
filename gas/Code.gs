@@ -330,6 +330,7 @@ function publicLookup_(payload) {
   const rules=sheetRows_(workbook,'核保準則',['規則ID','疾病ID','產品ID','條件','結果','來源版本','PDF頁碼','狀態']);
   const products=sheetRows_(workbook,'產品分類',['產品ID','名稱','來源版本','PDF頁碼','狀態']);
   const available=[]; const seenIds=new Set();
+  const unsafePresentation = value => /[%％]/.test(JSON.stringify(value));
   for (const d of entries) {
     const diseaseId=String(d['疾病ID']||'').trim(), nameZh=String(d['中文名稱']||'').trim();
     if (!diseaseId || !nameZh || seenIds.has(diseaseId)) throw Error('INVALID'); seenIds.add(diseaseId);
@@ -343,12 +344,14 @@ function publicLookup_(payload) {
         if (matches.length!==1 || !matches[0]['名稱'] || seen.has(rule['產品ID'])) {valid=false;break;}
         seen.add(rule['產品ID']);categories.push(String(matches[0]['名稱']));
       }
-      if (valid) available.push({id:diseaseId,nameZh,categories,questions:[]});
+      if (valid && !unsafePresentation({nameZh,categories})) available.push({id:diseaseId,nameZh,categories,questions:[]});
     } else {
       try {
         const release=loadRelease_(workbook,version,[diseaseId]);
         if (!release.diseases[0].complete) continue;
-        available.push({id:diseaseId,nameZh,release,questions:presentationQuestions_(release,[diseaseId])});
+        const displayQuestions=presentationQuestions_(release,[diseaseId]);
+        if (unsafePresentation({nameZh,questions:displayQuestions,products:release.products})) continue;
+        available.push({id:diseaseId,nameZh,release,questions:displayQuestions});
       } catch (_) { /* Incomplete data for one condition does not hide others. */ }
     }
   }

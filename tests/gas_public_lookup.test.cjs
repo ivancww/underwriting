@@ -30,3 +30,5 @@ test('conditional lookup returns only questions and approved labels without sour
  assert.throws(()=>c.publicLookup_({action:'evaluate',version:v,diseaseIds:['d2'],answers:{q:'yes',extra:'x'}}));
 });
 test('one invalid disease does not hide an unrelated source-checked entry',()=>{const t=conditionalFixture();t['核保準則'][2][3]='invalid';const c=setup(t);assert.deepEqual(norm(c.publicLookup_({action:'getDiseases'})).diseases.map(d=>d.id),['d']);});
+
+test('percentage-bearing question or product label is never presented',()=>{for(const mutate of [t=>t['疾病提問'][1][2]='Loading 25%',t=>t['產品分類'][2][2]='Product 25%']){const t=conditionalFixture();mutate(t);const list=norm(setup(t).publicLookup_({action:'getDiseases'}));assert.deepEqual(list.diseases.map(d=>d.id),['d']);}});
