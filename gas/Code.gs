@@ -107,7 +107,7 @@ function evaluateRelease_(request, release) {
   if (!Array.isArray(release.diseases) || !release.diseases.some(d => d && d.id === request.diseaseIds[0] && d.complete === true && d.blocked !== true)) return defaults();
   return request.productIds.map(productId => {
     const rules = release.rules.filter(r => r && r.diseaseId === request.diseaseIds[0] && r.productId === productId);
-    if (!rules.length || rules.some(r => r.status !== 'active' || r.verified !== true || r.sourceVersion !== release.sourceVersion || !Number.isInteger(r.sourcePage) || r.sourcePage < 1 || typeof r.reviewer !== 'string' || !r.reviewer.trim() || !allowed.includes(r.outcome) || !r.condition || typeof r.condition !== 'object')) return {productId,outcome:fallback};
+    if (!rules.length || rules.some(r => r.status !== 'active' || r.verified !== true || r.sourceVersion !== release.sourceVersion || !Number.isInteger(r.sourcePage) || r.sourcePage < 1 || !allowed.includes(r.outcome) || !r.condition || typeof r.condition !== 'object')) return {productId,outcome:fallback};
     const states = rules.map(r => matchCondition_(r.condition, request.answers, 0));
     if (states.includes(null)) return {productId,outcome:fallback};
     const matches = rules.filter((_, i) => states[i] === true);
@@ -233,8 +233,8 @@ function sheetRows_(workbook, name, required, optional = []) {
 function loadRelease_(workbook, version, selectedIds) {
   const active = '已核實並啟用';
   if (typeof version !== 'string' || !version.trim()) throw Error('INVALID');
-  const versions = sheetRows_(workbook,'文件版本',['版本','來源','狀態','審核人','批准人']).filter(r => String(r['版本']) === version && r['狀態'] === active);
-  if (versions.length !== 1 || !versions[0]['來源'] || !versions[0]['審核人'] || !versions[0]['批准人']) throw Error('INVALID');
+  const versions = sheetRows_(workbook,'文件版本',['版本','來源','狀態']).filter(r => String(r['版本']) === version && (r['狀態'] === active || r['狀態'] === '可查閱'));
+  if (versions.length !== 1 || !versions[0]['來源']) throw Error('INVALID');
   function checked(name, headers) {
     return sheetRows_(workbook,name,headers).filter(r => r['狀態'] === active && String(r['來源版本']) === version);
   }
@@ -277,7 +277,7 @@ function loadRelease_(workbook, version, selectedIds) {
     return {id,diseaseId,prompt,type,required,when,options:opts,status:'active',verified:true};
   });
   unique(questions.map(x=>x.id)); if (diseases.some(d=>d.noQuestions ? questions.some(q=>q.diseaseId===d.id) : !questions.some(q=>q.diseaseId===d.id))) throw Error('INVALID');
-  const ruleRows=sheetRows_(workbook,'核保準則',['規則ID','疾病ID','產品ID','條件','結果','例外','來源版本','PDF頁碼','狀態','審核人','批准人']).filter(r=>diseaseIds.has(text(r['疾病ID'])) && String(r['來源版本'])===version);
+  const ruleRows=sheetRows_(workbook,'核保準則',['規則ID','疾病ID','產品ID','條件','結果','例外','來源版本','PDF頁碼','狀態']).filter(r=>diseaseIds.has(text(r['疾病ID'])) && String(r['來源版本'])===version);
   if (!ruleRows.length) throw Error('INVALID');
   const productIds = new Set(ruleRows.map(r=>text(r['產品ID'])).filter(Boolean));
   const productRows=checked('產品分類',['產品ID','分類','名稱','適用條件','來源版本','PDF頁碼','狀態']).filter(r=>productIds.has(text(r['產品ID'])));
@@ -297,9 +297,9 @@ function loadRelease_(workbook, version, selectedIds) {
   for (const d of diseases) d.blocked=ruleRows.some(r=>text(r['疾病ID'])===d.id && (!text(r['產品ID']) || !supportedIds.has(text(r['產品ID'])) || invalidProductIds.has(text(r['產品ID']))));
   // Keep inactive rules as opaque blockers for their own disease/product only.
   // Never evaluate or expose unverified condition text.
-  const rules=ruleRows.filter(r=>supportedIds.has(text(r['產品ID']))).map(r=>r['狀態']!==active ? {id:text(r['規則ID']),diseaseId:text(r['疾病ID']),productId:text(r['產品ID']),status:'inactive'} : ({id:text(r['規則ID']),diseaseId:text(r['疾病ID']),productId:text(r['產品ID']),condition:condition(r['條件']),outcome:text(r['結果']),exception:text(r['例外']),sourceVersion:version,sourcePage:page(r['PDF頁碼']),reviewer:text(r['審核人']),approver:text(r['批准人']),status:'active',verified:true}));
+  const rules=ruleRows.filter(r=>supportedIds.has(text(r['產品ID']))).map(r=>r['狀態']!==active ? {id:text(r['規則ID']),diseaseId:text(r['疾病ID']),productId:text(r['產品ID']),status:'inactive'} : ({id:text(r['規則ID']),diseaseId:text(r['疾病ID']),productId:text(r['產品ID']),condition:condition(r['條件']),outcome:text(r['結果']),exception:text(r['例外']),sourceVersion:version,sourcePage:page(r['PDF頁碼']),status:'active',verified:true}));
   unique(rules.map(r=>r.id));
-  if (rules.some(r=>r.status==='active' && (!r.reviewer || !r.approver)) || diseases.some(d=>!ruleRows.some(r=>text(r['疾病ID'])===d.id))) throw Error('INVALID');
+  if (diseases.some(d=>!ruleRows.some(r=>text(r['疾病ID'])===d.id))) throw Error('INVALID');
   return {status:'active',sourceVersion:version,diseases,questions,products,rules};
 }
 function validVisibility_(p, priorIds, depth) {

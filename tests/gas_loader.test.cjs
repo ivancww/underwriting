@@ -31,3 +31,9 @@ test('explicit complete questionless source can be looked up without fabricated 
  const release=c.loadRelease_(workbook(t),version,['d']);assert.equal(c.presentationQuestions_(release,['d']).length,0);assert.equal(c.evaluateQuestionnaire_({diseaseIds:['d'],answers:{}},release).outcomes[0].outcome,'個別核保評估');
  t['疾病目錄'][1][8]='';assert.throws(()=>c.loadRelease_(workbook(t),version,['d']));
 });
+
+test('source-checked version and rule do not require additional reviewer or approver fields',()=>{
+ const t=fixture();t['文件版本'][0]=['版本','來源','狀態'];t['文件版本'][1]=[version,'source','可查閱'];
+ t['核保準則'][0]=t['核保準則'][0].slice(0,9);t['核保準則'][1]=t['核保準則'][1].slice(0,9);
+ const release=c.loadRelease_(workbook(t),version,['d']);assert.equal(c.evaluateQuestionnaire_({diseaseIds:['d'],answers:{q:'yes'}},release).outcomes[0].outcome,'標準承保');
+});
