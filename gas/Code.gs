@@ -9,13 +9,38 @@ const UNDERWRITING_SHEETS = ['疾病目錄','疾病提問','提問選項','產�
 function jsonResponse_(data) {
   return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
 }
-function doGet() { return jsonResponse_({success:false,error:'UNAVAILABLE'}); }
+const HEALTH_SCHEMA = Object.freeze({
+  '疾病目錄':['疾病ID','分類ID','中文名稱','英文名稱','來源版本','PDF頁碼','狀態'],
+  '疾病提問':['提問ID','疾病ID','問題','類型','條件','來源版本','PDF頁碼','狀態'],
+  '提問選項':['選項ID','提問ID','選項','數值','狀態'],
+  '產品分類':['產品ID','分類','名稱','適用條件','來源版本','PDF頁碼','狀態'],
+  '核保準則':['規則ID','疾病ID','產品ID','條件','結果','例外','來源版本','PDF頁碼','狀態','審核人','批准人'],
+  '核保要求':['要求ID','規則ID','要求','條件','來源版本','PDF頁碼','狀態']
+});
+function health_() {
+  const id = PropertiesService.getScriptProperties().getProperty('UNDERWRITING_SHEET_ID');
+  if (!id) throw Error('UNAVAILABLE');
+  const workbook = SpreadsheetApp.openById(id);
+  for (const name of Object.keys(HEALTH_SCHEMA)) {
+    const sheet = workbook.getSheetByName(name);
+    if (!sheet || sheet.getLastRow() < 1 || sheet.getLastColumn() < 1) throw Error('UNAVAILABLE');
+    const headers = sheet.getRange(1,1,1,sheet.getLastColumn()).getValues()[0].map(String);
+    if (HEALTH_SCHEMA[name].some(h => headers.filter(x => x === h).length !== 1)) throw Error('UNAVAILABLE');
+  }
+  return {success:true,appId:UNDERWRITING_APP_ID,gas:'CONNECTED',googleSheet:'CONNECTED',schema:'READY',adminRequired:false,timestamp:new Date().toISOString()};
+}
+function doGet(e) {
+  try { if (e && e.parameter && e.parameter.action === 'health') return jsonResponse_(health_()); }
+  catch (_) { return jsonResponse_({success:false,error:'UNAVAILABLE'}); }
+  return jsonResponse_({success:false,error:'UNAVAILABLE'});
+}
 function doPost(e) {
   try {
     const raw = e && e.postData && e.postData.contents;
     if (typeof raw !== 'string' || raw.length > 16384) throw Error('DENIED');
     const payload = JSON.parse(raw);
-    if (!['adminStatus','adminDirectory'].includes(payload.action) || typeof payload.adminSessionProof !== 'string' || !payload.adminSessionProof || payload.adminSessionProof.length > 4096) throw Error('DENIED');
+    if (payload && payload.action === 'health') return jsonResponse_(health_());
+    if (!payload || !['adminStatus','adminDirectory'].includes(payload.action) || typeof payload.adminSessionProof !== 'string' || !payload.adminSessionProof || payload.adminSessionProof.length > 4096) throw Error('DENIED');
     authorizeAdmin_(payload.adminSessionProof);
     const id = PropertiesService.getScriptProperties().getProperty('UNDERWRITING_SHEET_ID');
     if (!id) throw Error('DENIED');
