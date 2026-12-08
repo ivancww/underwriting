@@ -108,3 +108,39 @@ function matchCondition_(p, answers, depth) {
   if (p.op === 'gte') return a >= b;
   return null;
 }
+
+/** Validate a selected, source-checked questionnaire entirely on the server.
+ * The caller must authenticate and load a complete release before using this.
+ * No raw customer answers or rules are persisted or logged here.
+ */
+function validateQuestionnaire_(diseaseIds, answers, questions) {
+  if (!Array.isArray(diseaseIds) || !diseaseIds.length || diseaseIds.length > 20 || diseaseIds.some(x => typeof x !== 'string' || !x) || new Set(diseaseIds).size !== diseaseIds.length || !answers || typeof answers !== 'object' || Array.isArray(answers) || !Array.isArray(questions)) throw Error('INVALID');
+  const selected = new Set(diseaseIds), seen = new Set(), clean = Object.create(null);
+  const selectedQuestions = questions.filter(q => q && selected.has(q.diseaseId));
+  if (diseaseIds.some(id => !selectedQuestions.some(q => q.diseaseId === id))) throw Error('INVALID');
+  for (const q of selectedQuestions) {
+    if (typeof q.id !== 'string' || !q.id || seen.has(q.id) || !['choice','date','number'].includes(q.type) || typeof q.required !== 'boolean' || q.status !== 'active' || q.verified !== true) throw Error('INVALID');
+    seen.add(q.id);
+    const visible = q.when == null ? true : matchCondition_(q.when, clean, 0);
+    if (visible === null) throw Error('INVALID');
+    if (!visible) continue;
+    if (!Object.prototype.hasOwnProperty.call(answers,q.id) || answers[q.id] === '') { if (q.required) throw Error('INVALID'); continue; }
+    const value = answers[q.id];
+    if (value === 'unknown') throw Error('INVALID');
+    let valid = false;
+    if (q.type === 'choice') valid = Array.isArray(q.options) && q.options.length > 0 && q.options.every(o => typeof o === 'string' && o !== '') && new Set(q.options).size === q.options.length && typeof value === 'string' && q.options.includes(value);
+    if (q.type === 'number') valid = typeof value === 'number' && Number.isFinite(value);
+    if (q.type === 'date' && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) { const d = new Date(value + 'T00:00:00Z'); valid = !Number.isNaN(d.valueOf()) && d.toISOString().slice(0,10) === value; }
+    if (!valid) throw Error('INVALID');
+    clean[q.id] = value;
+  }
+  return clean;
+}
+
+/** Only call with a release from an authenticated, version-pinned loader. */
+function evaluateQuestionnaire_(request, release) {
+  if (!request || !release || release.status !== 'active' || !Array.isArray(release.questions) || !Array.isArray(release.products) || !release.products.length || release.products.some(p => !p || typeof p.id !== 'string' || !p.id || typeof p.label !== 'string' || !p.label.trim()) || new Set(release.products.map(p => p.id)).size !== release.products.length) throw Error('INVALID');
+  const answers = validateQuestionnaire_(request.diseaseIds, request.answers, release.questions);
+  const outcomes = evaluateRelease_({diseaseIds:request.diseaseIds, productIds:release.products.map(p => p.id), answers}, release);
+  return {outcomes:outcomes.map((result, i) => ({category:release.products[i].label, outcome:result.outcome}))};
+}
