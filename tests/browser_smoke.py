@@ -16,13 +16,14 @@ try:
         browser = p.chromium.launch(**({'executable_path': browser_path} if browser_path else {}), args=['--no-sandbox'])
         for width, height in [(375,812),(650,900),(651,900),(768,1024),(884,1104),(1000,900),(1001,900),(1024,768)]:
             page = browser.new_page(viewport={'width': width, 'height': height})
+            page.route('https://script.google.com/macros/s/**/exec', lambda route: route.fulfill(status=200, content_type='application/json', body='{"success":false,"error":"UNAVAILABLE"}'))
             page.goto(base, wait_until='networkidle')
             assert page.get_by_text('先了解你的基本資料').is_visible()
             assert page.get_by_role('link', name='← 返回 AVA').is_visible()
             page.locator('#age').fill('40')
             page.locator('#gender').select_option('female')
             page.get_by_role('button', name='下一步').click()
-            assert page.get_by_text('疾病目錄及核保準則尚未完成來源核對，暫時未能進行評估。').is_visible()
+            page.get_by_text('疾病目錄及核保準則尚未完成來源核對，暫時未能進行評估。').wait_for(state='visible')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.get_by_role('button', name='← 返回', exact=True).click()
             assert page.locator('#age').input_value() == '40'

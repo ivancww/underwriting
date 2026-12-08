@@ -50,7 +50,7 @@
   async function loadDirectory() {
     const id = ++generation; status.textContent = '正在載入…'; list.replaceChildren(); form.hidden = true;
     try {
-      // The host must provide an authenticated service. No URL or token is embedded here.
+      // Only presentation data is requested; the service rejects unavailable entries.
       assessment = AvaAssessment.createAssessment(window.AvaUnderwritingService);
       const diseases = await assessment.directory();
       if (id !== generation) return;
