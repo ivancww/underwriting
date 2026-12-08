@@ -13,11 +13,12 @@ function doGet() { return jsonResponse_({success:false,error:'UNAVAILABLE'}); }
 function doPost(e) {
   try {
     const payload = JSON.parse(e && e.postData && e.postData.contents || '{}');
-    if (payload.action !== 'adminStatus' || typeof payload.adminSessionProof !== 'string' || !payload.adminSessionProof || payload.adminSessionProof.length > 4096) throw Error('DENIED');
+    if (!['adminStatus','adminDirectory'].includes(payload.action) || typeof payload.adminSessionProof !== 'string' || !payload.adminSessionProof || payload.adminSessionProof.length > 4096) throw Error('DENIED');
     authorizeAdmin_(payload.adminSessionProof);
     const id = PropertiesService.getScriptProperties().getProperty('UNDERWRITING_SHEET_ID');
     if (!id) throw Error('DENIED');
     const workbook = SpreadsheetApp.openById(id);
+    if (payload.action === 'adminDirectory') return jsonResponse_({success:true,diseases:readVerifiedDirectory_(workbook)});
     const counts = {};
     for (const name of UNDERWRITING_SHEETS) {
       const sheet = workbook.getSheetByName(name);
@@ -38,4 +39,28 @@ function authorizeAdmin_(proof) {
   if (response.getResponseCode() !== 200) throw Error('DENIED');
   const result = JSON.parse(response.getContentText());
   if (!result || result.success !== true || result.appId !== UNDERWRITING_APP_ID || result.contract !== 'ava-admin-session-v1' || result.operation !== 'official-read' || !Number.isFinite(Date.parse(result.expiresAt)) || Date.parse(result.expiresAt) <= Date.now()) throw Error('DENIED');
+}
+
+/** The administrative directory is not a customer-authentication mechanism. */
+function readVerifiedDirectory_(workbook) {
+  const sheet = workbook.getSheetByName('疾病目錄');
+  if (!sheet) throw Error('DENIED');
+  const values = sheet.getDataRange().getValues();
+  if (!values.length) throw Error('DENIED');
+  const h = values[0].map(String);
+  const required = ['疾病ID','分類ID','中文名稱','英文名稱','來源版本','PDF頁碼','狀態'];
+  if (required.some(name => h.filter(x => x === name).length !== 1)) throw Error('DENIED');
+  const idx = Object.fromEntries(required.map(name => [name,h.indexOf(name)]));
+  const result = [], seen = new Set();
+  for (const row of values.slice(1)) {
+    if (String(row[idx['狀態']]).trim() !== '已核實') continue;
+    const id = String(row[idx['疾病ID']] || '').trim();
+    const name = String(row[idx['中文名稱']] || '').trim();
+    const source = String(row[idx['來源版本']] || '').trim();
+    const page = String(row[idx['PDF頁碼']] || '').trim();
+    if (!id || !name || !source || !page || seen.has(id)) throw Error('DENIED');
+    seen.add(id);
+    result.push({id,nameZh:name,nameEn:String(row[idx['英文名稱']] || '').trim(),categoryId:String(row[idx['分類ID']] || '').trim()});
+  }
+  return result;
 }
