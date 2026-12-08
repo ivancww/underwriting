@@ -4,8 +4,14 @@
   else root.AvaAssessment = factory();
 })(typeof globalThis === 'object' ? globalThis : this, function() {
   'use strict';
+  function isDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const date = new Date(value + 'T00:00:00Z');
+    return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0,10) === value;
+  }
+  // Keep visibility semantics aligned with the server; null means unresolved.
   function matches(condition, answers, depth = 0) {
-    if (condition == null) return true;
+    if (condition == null) return depth === 0 ? true : null;
     if (typeof condition !== 'object' || Array.isArray(condition) || depth > 16) return null;
     if (condition.op === 'all' || condition.op === 'any') {
       if (!Array.isArray(condition.items) || !condition.items.length || condition.items.length > 100) return null;
@@ -13,8 +19,26 @@
       if (condition.op === 'all') return values.includes(false) ? false : values.includes(null) ? null : true;
       return values.includes(true) ? true : values.includes(null) ? null : false;
     }
-    if (condition.op !== 'eq' || typeof condition.field !== 'string' || !Object.hasOwn(answers, condition.field) || answers[condition.field] === 'unknown') return null;
-    return answers[condition.field] === condition.value;
+    if (condition.op === 'not') { const v = matches(condition.item, answers, depth + 1); return v === null ? null : !v; }
+    if (typeof condition.field !== 'string' || !Object.hasOwn(answers, condition.field)) return null;
+    const a = answers[condition.field], b = condition.value;
+    const scalar = x => typeof x === 'string' || typeof x === 'boolean' || (typeof x === 'number' && Number.isFinite(x));
+    if (!scalar(a) || !scalar(b) || a === '' || a === 'unknown' || typeof a !== typeof b) return null;
+    if (condition.op === 'eq') return a === b;
+    if (condition.op === 'ne') return a !== b;
+    if (['date_lt','date_lte','date_gt','date_gte'].includes(condition.op)) {
+      if (!isDate(a) || !isDate(b)) return null;
+      if (condition.op === 'date_lt') return a < b;
+      if (condition.op === 'date_lte') return a <= b;
+      if (condition.op === 'date_gt') return a > b;
+      return a >= b;
+    }
+    if (typeof a !== 'number') return null;
+    if (condition.op === 'lt') return a < b;
+    if (condition.op === 'lte') return a <= b;
+    if (condition.op === 'gt') return a > b;
+    if (condition.op === 'gte') return a >= b;
+    return null;
   }
   function questionState(questions, answers) {
     const visible = [], clean = Object.create(null), seen = new Set();
@@ -31,7 +55,7 @@
       let valid = false;
       if (q.type === 'choice') valid = Array.isArray(q.options) && q.options.some(o => o && typeof o.value === 'string' && o.value === value);
       if (q.type === 'number') valid = typeof value === 'number' && Number.isFinite(value);
-      if (q.type === 'date' && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) { const d = new Date(value + 'T00:00:00Z'); valid = !Number.isNaN(d.valueOf()) && d.toISOString().slice(0,10) === value; }
+      if (q.type === 'date') valid = isDate(value);
       if (!valid) { ready = false; continue; }
       clean[q.id] = value;
       if (value === 'unknown') ready = false;

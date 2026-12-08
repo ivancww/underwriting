@@ -62,7 +62,12 @@
     } catch (_) { if (id === generation) status.textContent = unavailable; }
   }
   const params = new URLSearchParams(location.search);
-  if (['admin','user'].includes(params.get('avaEntry'))) { entry.replaceChildren(node('h1','此功能尚未啟用')); }
+  if (params.get('avaEntry') === 'admin') { entry.replaceChildren(node('h1','此功能尚未啟用')); }
+  if (params.get('avaEntry') === 'user') {
+    const notice = node('p','此 App 暫不支援自訂銷售內容','ava-card');
+    notice.setAttribute('role','status');
+    entry.prepend(notice);
+  }
   document.querySelector('#basics')?.addEventListener('submit', event => {
     event.preventDefault(); if (!event.currentTarget.reportValidity()) return;
     show('directory'); loadDirectory();
@@ -81,7 +86,13 @@
     const id = ++generation; pending = true; qform.querySelector('button').disabled = true;
     try {
       const data = await assessment.evaluate(); if (id !== generation) return;
-      const view = AvaUnderwritingResults.createResultsView(document, data, () => { ++generation; show('entry'); });
+      const view = AvaUnderwritingResults.createResultsView(document, data, () => {
+        ++generation;
+        assessment = undefined; questionState = undefined;
+        list.replaceChildren(); qlist.replaceChildren(); results.replaceChildren();
+        form.reset(); qform.reset(); document.querySelector('#basics')?.reset();
+        show('entry');
+      });
       results.replaceChildren(view); show('results');
     } catch (_) { if (id === generation) qstatus.textContent = '暫時未能完成評估，請稍後再試。'; }
     finally { pending = false; qform.querySelector('button').disabled = !questionState.ready; }

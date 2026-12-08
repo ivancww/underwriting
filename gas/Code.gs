@@ -103,6 +103,7 @@ function evaluateRelease_(request, release) {
   if (!request || !Array.isArray(request.productIds) || !request.productIds.length || request.productIds.some(x => typeof x !== 'string' || !x) || new Set(request.productIds).size !== request.productIds.length) throw Error('INVALID');
   const defaults = () => request.productIds.map(productId => ({productId, outcome:fallback}));
   if (!Array.isArray(request.diseaseIds) || request.diseaseIds.length !== 1 || typeof request.diseaseIds[0] !== 'string' || !request.diseaseIds[0] || !request.answers || typeof request.answers !== 'object' || Array.isArray(request.answers) || !release || release.status !== 'active' || typeof release.sourceVersion !== 'string' || !release.sourceVersion || !Array.isArray(release.rules)) return defaults();
+  if (!Array.isArray(release.diseases) || !release.diseases.some(d => d && d.id === request.diseaseIds[0] && d.complete === true && d.blocked !== true)) return defaults();
   return request.productIds.map(productId => {
     const rules = release.rules.filter(r => r && r.diseaseId === request.diseaseIds[0] && r.productId === productId);
     if (!rules.length || rules.some(r => r.status !== 'active' || r.verified !== true || r.sourceVersion !== release.sourceVersion || !Number.isInteger(r.sourcePage) || r.sourcePage < 1 || typeof r.reviewer !== 'string' || !r.reviewer.trim() || !allowed.includes(r.outcome) || !r.condition || typeof r.condition !== 'object' || (r.exception != null && r.exception !== '') || (r.exceptionId != null && r.exceptionId !== ''))) return {productId,outcome:fallback};
@@ -181,6 +182,9 @@ function validateQuestionnaire_(diseaseIds, answers, questions) {
 /** Only call with a release from an authenticated, version-pinned loader. */
 function evaluateQuestionnaire_(request, release) {
   if (!request || !release || release.status !== 'active' || !Array.isArray(release.questions) || !Array.isArray(release.products) || !release.products.length || release.products.some(p => !p || typeof p.id !== 'string' || !p.id || typeof p.label !== 'string' || !p.label.trim()) || new Set(release.products.map(p => p.id)).size !== release.products.length) throw Error('INVALID');
+  // A declared unknown is never evidence of a negative or normal finding.
+  // Even a stale hidden unknown can only force a conservative fallback.
+  if (request.answers && typeof request.answers === 'object' && !Array.isArray(request.answers) && Array.isArray(request.diseaseIds) && release.questions.some(q => request.diseaseIds.includes(q.diseaseId) && Array.isArray(q.options) && q.options.some(o => o && typeof o === 'object' && o.indeterminate === true && request.answers[q.id] === o.value))) return {outcomes:release.products.map(p=>({category:p.label,outcome:'需進一步核保評估'}))};
   const answers = validateQuestionnaire_(request.diseaseIds, request.answers, release.questions);
   const outcomes = evaluateRelease_({diseaseIds:request.diseaseIds, productIds:release.products.map(p => p.id), answers}, release);
   return {outcomes:outcomes.map((result, i) => ({category:release.products[i].label, outcome:result.outcome}))};
@@ -191,18 +195,18 @@ function evaluateQuestionnaire_(request, release) {
  * 已核實並啟用 in 文件版本 and every included row. Existing drafts remain inert.
  * A trusted caller must authorize access and pin the version for every request.
  */
-function sheetRows_(workbook, name, required) {
+function sheetRows_(workbook, name, required, optional = []) {
   const sheet = workbook.getSheetByName(name);
   if (!sheet || sheet.getLastRow() < 1 || sheet.getLastRow() > 10000 || sheet.getLastColumn() > 100) throw Error('INVALID');
   const values = sheet.getDataRange().getValues(), headers = values[0].map(String);
-  if (required.some(h => headers.filter(x => x === h).length !== 1)) throw Error('INVALID');
+  if (required.some(h => headers.filter(x => x === h).length !== 1) || optional.some(h => headers.filter(x => x === h).length > 1)) throw Error('INVALID');
   return values.slice(1).filter(row => row.some(v => v !== '')).map(row => {
     const obj = Object.create(null);
-    for (const h of required) obj[h] = row[headers.indexOf(h)];
+    for (const h of required.concat(optional)) if (headers.includes(h)) obj[h] = row[headers.indexOf(h)];
     return obj;
   });
 }
-function loadRelease_(workbook, version) {
+function loadRelease_(workbook, version, selectedIds) {
   const active = '已核實並啟用';
   if (typeof version !== 'string' || !version.trim()) throw Error('INVALID');
   const versions = sheetRows_(workbook,'文件版本',['版本','來源','狀態','審核人','批准人']).filter(r => String(r['版本']) === version && r['狀態'] === active);
@@ -214,34 +218,72 @@ function loadRelease_(workbook, version) {
   function unique(items) { if (items.some(x => !x) || new Set(items).size !== items.length) throw Error('INVALID'); }
   function page(v) { const raw=text(v); const match=/^PDF第([0-9]+)頁(?:（印刷第[0-9]+頁）)?$/.exec(raw); const n = match ? Number(match[1]) : (/^[0-9]+$/.test(raw) ? Number(raw) : NaN); if (!Number.isInteger(n) || n < 1 || n > 285) throw Error('INVALID'); return n; }
   function condition(v) { try { const p = JSON.parse(String(v)); if (!p || typeof p !== 'object' || Array.isArray(p)) throw Error(); return p; } catch (_) { throw Error('INVALID'); } }
-  const directory = checked('疾病目錄',['疾病ID','分類ID','中文名稱','英文名稱','來源版本','PDF頁碼','狀態']);
-  const diseases = directory.map(r => { page(r['PDF頁碼']); return {id:text(r['疾病ID']),categoryId:text(r['分類ID']),nameZh:text(r['中文名稱']),nameEn:text(r['英文名稱'])}; });
+  if (selectedIds !== undefined && (!Array.isArray(selectedIds) || !selectedIds.length || selectedIds.length > 20 || selectedIds.some(x=>typeof x!=='string' || !x) || new Set(selectedIds).size!==selectedIds.length)) throw Error('INVALID');
+  const directory = sheetRows_(workbook,'疾病目錄',['疾病ID','分類ID','中文名稱','英文名稱','來源版本','PDF頁碼','狀態'],['規則完整性']).filter(r=>r['狀態']===active && String(r['來源版本'])===version && (selectedIds === undefined || selectedIds.includes(text(r['疾病ID']))));
+  const diseases = directory.map(r => { page(r['PDF頁碼']); return {id:text(r['疾病ID']),categoryId:text(r['分類ID']),nameZh:text(r['中文名稱']),nameEn:text(r['英文名稱']),complete:r['規則完整性']==='完整'}; });
+  if (selectedIds && selectedIds.some(id=>!diseases.some(d=>d.id===id))) throw Error('INVALID');
   unique(diseases.map(x=>x.id)); if (!diseases.length || diseases.some(x=>!x.nameZh)) throw Error('INVALID');
   const diseaseIds = new Set(diseases.map(x=>x.id));
-  const qrows = checked('疾病提問',['提問ID','疾病ID','問題','類型','條件','來源版本','PDF頁碼','狀態']);
-  const optionRows = sheetRows_(workbook,'提問選項',['選項ID','提問ID','選項','數值','狀態']).filter(r => r['狀態'] === active);
+  const allQuestions = sheetRows_(workbook,'疾病提問',['提問ID','疾病ID','問題','類型','條件','來源版本','PDF頁碼','狀態'],['必答']).filter(r=>diseaseIds.has(text(r['疾病ID'])) && String(r['來源版本'])===version);
+  if (allQuestions.some(r=>r['狀態']!==active)) throw Error('INVALID');
+  const qrows = allQuestions;
+  const qids = new Set(qrows.map(r=>text(r['提問ID'])));
+  const relevantOptions = sheetRows_(workbook,'提問選項',['選項ID','提問ID','選項','數值','狀態','判定狀態']).filter(r=>qids.has(text(r['提問ID'])));
+  if (relevantOptions.some(r=>r['狀態']!==active)) throw Error('INVALID');
+  const optionRows = relevantOptions;
   unique(optionRows.map(r=>text(r['選項ID'])));
   const questions = qrows.map(r=>{
     const id=text(r['提問ID']), diseaseId=text(r['疾病ID']), prompt=text(r['問題']); page(r['PDF頁碼']);
     const type=({'選擇':'choice','日期':'date','數字':'number'})[text(r['類型'])];
     if (!id || !diseaseIds.has(diseaseId) || !prompt || !type) throw Error('INVALID');
     const when=text(r['條件']) ? condition(r['條件']) : null;
-    const opts=optionRows.filter(o=>text(o['提問ID'])===id).map(o=>({label:text(o['選項']),value:text(o['數值'])}));
+    if (when && !validVisibility_(when, new Set(qrows.slice(0,qrows.indexOf(r)).map(x=>text(x['提問ID']))),0)) throw Error('INVALID');
+    const opts=optionRows.filter(o=>text(o['提問ID'])===id).map(o=>{
+      const label=text(o['選項']), state=text(o['判定狀態']);
+      if (!['已知','未知'].includes(state) || (['不清楚','不知道','不確定','未能確定'].includes(label) && state!=='未知')) throw Error('INVALID');
+      return {label,value:text(o['數值']),indeterminate:state==='未知'};
+    });
     if (type==='choice') { unique(opts.map(o=>o.value)); if (!opts.length || opts.some(o=>!o.label)) throw Error('INVALID'); }
     else if (opts.length) throw Error('INVALID');
-    return {id,diseaseId,prompt,type,required:true,when,options:opts,status:'active',verified:true};
+    const requiredCell = r['必答'];
+    let required;
+    if (requiredCell === undefined || requiredCell === '' || requiredCell === true || requiredCell === '是') required=true;
+    else if (requiredCell === false || requiredCell === '否') required=false;
+    else throw Error('INVALID');
+    return {id,diseaseId,prompt,type,required,when,options:opts,status:'active',verified:true};
   });
-  unique(questions.map(x=>x.id)); if (diseases.some(d=>!questions.some(q=>q.diseaseId===d.id)) || optionRows.some(o=>!questions.some(q=>q.id===text(o['提問ID'])))) throw Error('INVALID');
-  const products=checked('產品分類',['產品ID','分類','名稱','適用條件','來源版本','PDF頁碼','狀態']).map(r=>{page(r['PDF頁碼']); if (text(r['適用條件'])) throw Error('INVALID'); return {id:text(r['產品ID']),label:text(r['名稱'])};});
-  unique(products.map(x=>x.id)); if (!products.length || products.some(x=>!x.label)) throw Error('INVALID');
-  const ruleRows=sheetRows_(workbook,'核保準則',['規則ID','疾病ID','產品ID','條件','結果','例外','來源版本','PDF頁碼','狀態','審核人','批准人']);
-  if (ruleRows.some(r => diseaseIds.has(text(r['疾病ID'])) && String(r['來源版本']) === version && r['狀態'] !== active)) throw Error('INVALID');
-  const rules=ruleRows.filter(r=>r['狀態']===active && String(r['來源版本'])===version).map(r=>({id:text(r['規則ID']),diseaseId:text(r['疾病ID']),productId:text(r['產品ID']),condition:condition(r['條件']),outcome:text(r['結果']),exception:text(r['例外']),sourceVersion:version,sourcePage:page(r['PDF頁碼']),reviewer:text(r['審核人']),approver:text(r['批准人']),status:'active',verified:true}));
+  unique(questions.map(x=>x.id)); if (diseases.some(d=>!questions.some(q=>q.diseaseId===d.id))) throw Error('INVALID');
+  const ruleRows=sheetRows_(workbook,'核保準則',['規則ID','疾病ID','產品ID','條件','結果','例外','來源版本','PDF頁碼','狀態','審核人','批准人']).filter(r=>diseaseIds.has(text(r['疾病ID'])) && String(r['來源版本'])===version);
+  if (!ruleRows.length) throw Error('INVALID');
+  const productIds = new Set(ruleRows.map(r=>text(r['產品ID'])).filter(Boolean));
+  const productRows=checked('產品分類',['產品ID','分類','名稱','適用條件','來源版本','PDF頁碼','狀態']).filter(r=>productIds.has(text(r['產品ID'])));
+  const products=[], invalidProductIds=new Set();
+  for (const r of productRows) {
+    const id=text(r['產品ID']);
+    try {
+      page(r['PDF頁碼']);
+      if (!id || !text(r['名稱']) || text(r['適用條件']) || productRows.filter(x=>text(x['產品ID'])===id).length!==1) throw Error('INVALID');
+      products.push({id,label:text(r['名稱'])});
+    } catch (_) { invalidProductIds.add(id); }
+  }
+  if (!products.length) throw Error('INVALID');
+  const supportedIds=new Set(products.map(p=>p.id));
+  // An unmapped product cannot be classified safely. Block favorable results
+  // for its own disease, without preventing other diseases from loading.
+  for (const d of diseases) d.blocked=ruleRows.some(r=>text(r['疾病ID'])===d.id && (!text(r['產品ID']) || !supportedIds.has(text(r['產品ID'])) || invalidProductIds.has(text(r['產品ID']))));
+  // Keep inactive rules as opaque blockers for their own disease/product only.
+  // Never evaluate or expose unverified condition text.
+  const rules=ruleRows.filter(r=>supportedIds.has(text(r['產品ID']))).map(r=>r['狀態']!==active ? {id:text(r['規則ID']),diseaseId:text(r['疾病ID']),productId:text(r['產品ID']),status:'inactive'} : ({id:text(r['規則ID']),diseaseId:text(r['疾病ID']),productId:text(r['產品ID']),condition:condition(r['條件']),outcome:text(r['結果']),exception:text(r['例外']),sourceVersion:version,sourcePage:page(r['PDF頁碼']),reviewer:text(r['審核人']),approver:text(r['批准人']),status:'active',verified:true}));
   unique(rules.map(r=>r.id));
-  if (!rules.length || rules.some(r=>!diseaseIds.has(r.diseaseId) || !products.some(p=>p.id===r.productId) || !r.reviewer || !r.approver) || diseases.some(d=>!rules.some(r=>r.diseaseId===d.id))) throw Error('INVALID');
+  if (rules.some(r=>r.status==='active' && (!r.reviewer || !r.approver)) || diseases.some(d=>!ruleRows.some(r=>text(r['疾病ID'])===d.id))) throw Error('INVALID');
   return {status:'active',sourceVersion:version,diseases,questions,products,rules};
+}
+function validVisibility_(p, priorIds, depth) {
+  if (!p || typeof p !== 'object' || Array.isArray(p) || depth > 16) return false;
+  if (p.op === 'all' || p.op === 'any') return Array.isArray(p.items) && p.items.length > 0 && p.items.length <= 100 && p.items.every(x=>validVisibility_(x,priorIds,depth+1));
+  return p.op === 'eq' && typeof p.field === 'string' && priorIds.has(p.field) && (typeof p.value === 'string' || typeof p.value === 'boolean' || (typeof p.value === 'number' && Number.isFinite(p.value)));
 }
 function presentationQuestions_(release, diseaseIds) {
   if (!release || !Array.isArray(diseaseIds) || !diseaseIds.length || diseaseIds.length > 20 || new Set(diseaseIds).size !== diseaseIds.length || diseaseIds.some(id=>!release.diseases.some(d=>d.id===id))) throw Error('INVALID');
-  return release.questions.filter(q=>diseaseIds.includes(q.diseaseId)).map(q=>({id:q.id,prompt:q.prompt,type:q.type,required:q.required,when:q.when,options:q.options}));
+  return release.questions.filter(q=>diseaseIds.includes(q.diseaseId)).map(q=>({id:q.id,prompt:q.prompt,type:q.type,required:q.required,when:q.when,options:q.options.map(o=>({label:o.label,value:o.value}))}));
 }

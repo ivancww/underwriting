@@ -31,12 +31,17 @@ try:
             page.get_by_role('button', name='Admin', exact=True).click()
             assert page.get_by_text('管理功能尚未啟用。').is_visible()
             page.close()
-        for mode in ('admin','user'):
-            page = browser.new_page()
-            page.goto(base + '?avaEntry=' + mode)
-            assert page.get_by_text('此功能尚未啟用').is_visible()
-            assert not page.locator('#age').count()
-            page.close()
+        page = browser.new_page()
+        page.goto(base + '?avaEntry=admin')
+        assert page.get_by_text('此功能尚未啟用').is_visible()
+        assert not page.locator('#age').count()
+        page.close()
+        page = browser.new_page()
+        page.goto(base + '?avaEntry=user')
+        assert page.get_by_text('此 App 暫不支援自訂銷售內容').is_visible()
+        assert page.locator('#age').is_visible()
+        assert page.get_by_role('link', name='← 返回 AVA').is_visible()
+        page.close()
         page = browser.new_page(viewport={'width': 375, 'height': 812})
         page.add_init_script("""window.AvaUnderwritingService = {
           directory: async () => [{id:'d1',nameZh:'Synthetic A'},{id:'d2',nameZh:'Synthetic B'}],
@@ -58,6 +63,9 @@ try:
         assert page.evaluate('window.submitted.answers') == {'a':'no'}
         assert page.get_by_role('link', name='Medical').is_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        page.get_by_role('button', name='開始新評估').click()
+        assert page.locator('#age').input_value() == ''
+        assert page.locator('#question-list').inner_text() == ''
         page.close()
         browser.close()
         print('PASS: Chromium smoke checks at 8 emulated widths, back state, fail-closed entry, no local storage')

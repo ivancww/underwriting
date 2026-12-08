@@ -19,3 +19,11 @@ test('incomplete and malformed questions fail closed',async()=>{
 });
 
 test('unresolved visibility never enables evaluation',()=>{ assert.equal(questionState([{id:'optional',prompt:'Optional',type:'choice',required:false,options:[{value:'yes',label:'Yes'}]}, {id:'dependent',prompt:'Dependent',type:'date',required:true,when:{op:'eq',field:'optional',value:'yes'}}],{}).ready,false); });
+test('conditional numeric, negated and date operators follow server semantics',()=>{
+ const fields=[{id:'n',prompt:'Number',type:'number',required:true}, {id:'d',prompt:'Date',type:'date',required:true}, {id:'conditional',prompt:'Follow-up',type:'number',required:true,when:{op:'all',items:[{op:'gte',field:'n',value:5},{op:'not',item:{op:'date_lt',field:'d',value:'2024-03-01'}}]}}];
+ assert.deepEqual(questionState(fields,{n:5,d:'2024-03-01',conditional:10}).visible.map(q=>q.id),['n','d','conditional']);
+ assert.deepEqual(questionState(fields,{n:4,d:'2024-03-01',conditional:10}).answers,{n:4,d:'2024-03-01'});
+ assert.equal(questionState(fields,{n:5,d:'2024-02-30',conditional:10}).ready,false);
+});
+
+test('malformed nested visibility fails closed rather than hiding a required question',()=>{const q=[{id:'x',prompt:'X',type:'number',required:true,when:{op:'not'}}];assert.equal(questionState(q,{}).ready,false);});
