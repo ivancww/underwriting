@@ -103,12 +103,26 @@ function matchCondition_(p, answers, depth) {
   if (!scalar(a) || !scalar(b) || a === '' || a === 'unknown' || typeof a !== typeof b) return null;
   if (p.op === 'eq') return a === b;
   if (p.op === 'ne') return a !== b;
+  // ISO calendar dates compare chronologically only after strict validation.
+  if (['date_lt','date_lte','date_gt','date_gte'].includes(p.op)) {
+    if (!validIsoDate_(a) || !validIsoDate_(b)) return null;
+    if (p.op === 'date_lt') return a < b;
+    if (p.op === 'date_lte') return a <= b;
+    if (p.op === 'date_gt') return a > b;
+    return a >= b;
+  }
   if (typeof a !== 'number') return null;
   if (p.op === 'lt') return a < b;
   if (p.op === 'lte') return a <= b;
   if (p.op === 'gt') return a > b;
   if (p.op === 'gte') return a >= b;
   return null;
+}
+
+function validIsoDate_(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0,10) === value;
 }
 
 /** Validate a selected, source-checked questionnaire entirely on the server.
@@ -132,7 +146,7 @@ function validateQuestionnaire_(diseaseIds, answers, questions) {
     let valid = false;
     if (q.type === 'choice') valid = Array.isArray(q.options) && q.options.length > 0 && q.options.every(o => typeof o === 'string' && o !== '') && new Set(q.options).size === q.options.length && typeof value === 'string' && q.options.includes(value);
     if (q.type === 'number') valid = typeof value === 'number' && Number.isFinite(value);
-    if (q.type === 'date' && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) { const d = new Date(value + 'T00:00:00Z'); valid = !Number.isNaN(d.valueOf()) && d.toISOString().slice(0,10) === value; }
+    if (q.type === 'date') valid = validIsoDate_(value);
     if (!valid) throw Error('INVALID');
     clean[q.id] = value;
   }
