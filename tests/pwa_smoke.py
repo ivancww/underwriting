@@ -4,21 +4,30 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import os
+import json
 import shutil
-import time
+from subprocess import check_output
 from playwright.sync_api import sync_playwright
 
 source = Path(__file__).resolve().parents[1]
 with TemporaryDirectory() as temporary:
-    root = Path(temporary)
-    for name in ['index.html', 'app.js', 'style.css', 'sw.js', 'manifest.webmanifest', 'assets', 'ui']:
+    stage = Path(temporary)
+    root, staged_source = stage / 'publishable-shell', stage / 'source'
+    for name in ['index.html', 'app.js', 'style.css', 'sw.js', 'manifest.webmanifest', 'release.json', 'assets', 'ui']:
         item = source / name
-        shutil.copytree(item, root / name) if item.is_dir() else shutil.copy2(item, root / name)
+        if not staged_source.exists():
+            staged_source.mkdir()
+        shutil.copytree(item, staged_source / name) if item.is_dir() else shutil.copy2(item, staged_source / name)
+    def build():
+        return check_output(['node', str(source / 'scripts/build_shell.mjs'), str(root), str(staged_source)], text=True).strip()
+    original = build()
+    assert build() == original
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(root)))
     Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as play:
-            browser = play.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH', '/usr/bin/chromium'), args=['--no-sandbox'])
+            browser_path = os.environ.get('CHROMIUM_PATH')
+            browser = play.chromium.launch(**({'executable_path': browser_path} if browser_path else {}), args=['--no-sandbox'])
             context = browser.new_context()
             page = context.new_page()
             page.add_init_script("sessionStorage.testLoads = String(Number(sessionStorage.testLoads || 0) + 1)")
@@ -36,19 +45,51 @@ with TemporaryDirectory() as temporary:
             cached = page.evaluate("async () => (await Promise.all((await caches.keys()).filter(k => k.startsWith('ava-underwriting-shell-')).map(async k => (await (await caches.open(k)).keys()).map(r => r.url)))).flat()")
             assert cached and all('/macros/' not in url and '/api' not in url for url in cached)
             old_loads = int(page.evaluate('sessionStorage.testLoads'))
-            worker = root / 'sw.js'
-            worker.write_text(worker.read_text().replace('ava-underwriting-shell-v1.0.0-2', 'ava-underwriting-shell-v1.0.0-test2'))
-            os.utime(worker, None)
+            css = staged_source / 'style.css'
+            css.write_text(css.read_text() + '\n/* synthetic asset revision */\n')
+            revised = build()
+            assert revised != original
             page.evaluate('navigator.serviceWorker.ready.then(r => r.update())')
             page.wait_for_function('(oldLoads) => Number(sessionStorage.testLoads) > oldLoads', arg=old_loads, timeout=15000)
-            page.wait_for_function("caches.keys().then(keys => keys.includes('ava-underwriting-shell-v1.0.0-test2'))")
+            page.wait_for_function("(revision) => caches.keys().then(keys => keys.includes('ava-underwriting-shell-' + revision))", arg=revised)
             new_loads = int(page.evaluate('sessionStorage.testLoads'))
             page.evaluate("navigator.serviceWorker.dispatchEvent(new Event('controllerchange'))")
             page.wait_for_timeout(300)
             assert int(page.evaluate('sessionStorage.testLoads')) == new_loads
             keys = page.evaluate('caches.keys()')
             assert 'unrelated-app' in keys
-            assert 'ava-underwriting-shell-v1.0.0-2' not in keys
+            assert 'ava-underwriting-shell-' + original not in keys
+            # Publish synthetic same-origin metadata; the repository manifest stays a draft.
+            release_file = staged_source / 'release.json'
+            manifest = json.loads(release_file.read_text())
+            manifest['releases'][0]['published'] = True
+            release_file.write_text(json.dumps(manifest))
+            build()
+            page.evaluate("window.dispatchEvent(new Event('online'))")
+            page.wait_for_function("localStorage.getItem('underwriting-observed-version') === '1.0.0'")
+            assert page.get_by_role('dialog').count() == 0
+
+            manifest['version'] = '1.0.1'
+            manifest['releases'].append({'id': 'underwriting-v1.0.1', 'version': '1.0.1',
+                                         'date': '2026-12-09', 'title': 'Synthetic update',
+                                         'changes': ['Synthetic change'], 'published': True})
+            release_file.write_text(json.dumps(manifest))
+            html = staged_source / 'index.html'
+            html.write_text(html.read_text().replace('data-version="1.0.0">v1.0.0',
+                                                       'data-version="1.0.1">v1.0.1'))
+            build()
+            page.evaluate("window.dispatchEvent(new Event('online'))")
+            page.get_by_role('heading', name='必須更新').wait_for(state='visible')
+            page.get_by_role('button', name='立即更新').click()
+            page.wait_for_function("document.querySelector('#app-version').dataset.version === '1.0.1'")
+            page.get_by_role('heading', name='更新通知').wait_for(state='visible')
+            page.get_by_role('button', name='了解，開始使用').click()
+            page.reload()
+            page.wait_for_load_state('networkidle')
+            assert page.get_by_role('dialog').count() == 0
+            page.get_by_role('button', name='更新紀錄').click()
+            assert page.get_by_role('heading', name='更新紀錄').is_visible()
+            assert page.get_by_text('Synthetic change').is_visible()
             browser.close()
             print('PASS: offline static shell, scoped cache cleanup, forced app-shell update')
     finally:

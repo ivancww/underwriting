@@ -110,7 +110,6 @@
       } catch (_) { /* Offline, blocked, or invalid: keep the last usable app shell. */ }
       finally { busy=false; }
     }
-    set('localStorage',observedKey,get('localStorage',observedKey)||current);
     w.addEventListener('pageshow',check);w.addEventListener('focus',check);w.addEventListener('online',check);
     w.addEventListener('offline',()=>{if (mode==='required') {mode='none';dialog.close();}});
     d.addEventListener('visibilitychange',()=>{if(d.visibilityState==='visible')check();});
