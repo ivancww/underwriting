@@ -15,7 +15,9 @@
     return 0;
   }
   function readPublished(raw) {
-    if (!raw || raw.appId !== APP_ID || !parseVersion(raw.version) ||
+    if (!raw || raw.appId !== APP_ID || raw.published !== true || !parseVersion(raw.version) ||
+      raw.releaseId !== APP_ID + '@' + raw.version || typeof raw.publishedAt !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(raw.publishedAt) || !Array.isArray(raw.changes) ||
       !Array.isArray(raw.releases) || raw.releases.length > 100) return [];
     const seen = new Set(), versions = new Set(), notes = [];
     for (const r of raw.releases) {
@@ -29,7 +31,9 @@
       seen.add(r.id); versions.add(r.version);
       notes.push({id:r.id,version:r.version,date:r.date,title:r.title,changes:[...r.changes]});
     }
-    if (!versions.has(raw.version)) return [];
+    const current=notes.find(r=>r.version===raw.version);
+    if (!current || current.date!==raw.publishedAt || current.title!==raw.title ||
+      JSON.stringify(current.changes)!==JSON.stringify(raw.changes)) return [];
     return notes.sort((a,b) => compare(b.version,a.version));
   }
   function updateMode(current, observed, raw) {
@@ -47,7 +51,7 @@
     if (!parseVersion(current)) return;
     const title=dialog.querySelector('h2'), content=dialog.querySelector('[data-notes]'),
       action=dialog.querySelector('[data-release-action]');
-    const observedKey=APP_ID + '-observed-version', reloadKey=APP_ID + '-app-release-reload';
+    const observedKey='ava:'+APP_ID+':observed-release', reloadKey=APP_ID + '-app-release-reload';
     function get(storage, key) { try { return w[storage].getItem(key); } catch (_) { return null; } }
     function set(storage, key, v) { try { w[storage].setItem(key,v); return true; } catch (_) { return false; } }
     let manifest, busy=false, mode='none';
@@ -96,7 +100,7 @@
       if (busy) return;
       busy=true;
       try {
-        const url=new URL('release.json',w.location.href);
+        const url=new URL('app-release.json',w.location.href);
         if (url.origin!==w.location.origin) return;
         const response=await w.fetch(url,{cache:'no-store',redirect:'error',credentials:'same-origin'});
         if (!response.ok || new URL(response.url).origin!==url.origin) return;

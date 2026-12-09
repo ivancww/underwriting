@@ -13,7 +13,7 @@ source = Path(__file__).resolve().parents[1]
 with TemporaryDirectory() as temporary:
     stage = Path(temporary)
     root, staged_source = stage / 'publishable-shell', stage / 'source'
-    for name in ['index.html', 'app.js', 'style.css', 'sw.js', 'manifest.webmanifest', 'release.json', 'assets', 'ui']:
+    for name in ['index.html', 'app.js', 'style.css', 'sw.js', 'manifest.webmanifest', 'app-release.json', 'assets', 'ui']:
         item = source / name
         if not staged_source.exists():
             staged_source.mkdir()
@@ -60,19 +60,24 @@ with TemporaryDirectory() as temporary:
             assert 'unrelated-app' in keys
             assert 'ava-underwriting-shell-' + original not in keys
             # Publish synthetic same-origin metadata; the repository manifest stays a draft.
-            release_file = staged_source / 'release.json'
+            release_file = staged_source / 'app-release.json'
             manifest = json.loads(release_file.read_text())
             manifest['releases'][0]['published'] = True
+            manifest['published'] = True
+            manifest['publishedAt'] = manifest['releases'][0]['date']
             release_file.write_text(json.dumps(manifest))
             build()
             page.evaluate("window.dispatchEvent(new Event('online'))")
-            page.wait_for_function("localStorage.getItem('underwriting-observed-version') === '1.0.0'")
+            page.wait_for_function("localStorage.getItem('ava:underwriting:observed-release') === '1.0.0'")
             assert page.get_by_role('dialog').count() == 0
 
             manifest['version'] = '1.0.1'
-            manifest['releases'].append({'id': 'underwriting-v1.0.1', 'version': '1.0.1',
-                                         'date': '2026-12-09', 'title': 'Synthetic update',
-                                         'changes': ['Synthetic change'], 'published': True})
+            manifest['releaseId'] = 'underwriting@1.0.1'
+            manifest['title'] = 'Synthetic update'
+            manifest['changes'] = ['Synthetic change']
+            manifest['releases'].append({'id': 'underwriting-v1.0.1', 'version': manifest['version'],
+                                         'date': manifest['publishedAt'], 'title': manifest['title'],
+                                         'changes': manifest['changes'], 'published': True})
             release_file.write_text(json.dumps(manifest))
             html = staged_source / 'index.html'
             html.write_text(html.read_text().replace('data-version="1.0.0">v1.0.0',
