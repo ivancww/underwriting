@@ -28,7 +28,7 @@ try:
             page.close()
         page = browser.new_page()
         page.goto(base + '?avaEntry=admin')
-        assert page.get_by_text('此功能尚未啟用').is_visible()
+        assert page.get_by_text('未能驗證管理員授權。').is_visible()
         assert not page.locator('#age').count()
         page.close()
         page = browser.new_page(viewport={'width': 375, 'height': 812})

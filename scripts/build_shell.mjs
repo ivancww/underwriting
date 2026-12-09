@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 export const SHELL_FILES = [
   'index.html', 'manifest.webmanifest', 'assets/tokens.css', 'assets/components.css',
   'assets/frontend.css', 'assets/icon-192.png', 'assets/icon-512.png', 'style.css',
-  'ui/service.js', 'ui/assessment.js', 'ui/results.js', 'ui/pwa.js', 'ui/release.js', 'ui/user-edit.js',
+  'ui/service.js', 'ui/assessment.js', 'ui/results.js', 'ui/pwa.js', 'ui/release.js', 'ui/user-edit.js', 'ui/admin.js',
   'app.js', 'sw.js', 'app-release.json'
 ];
 export function buildShell(source, out) {

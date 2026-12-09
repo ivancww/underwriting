@@ -41,6 +41,7 @@ function doPost(e) {
     const payload = JSON.parse(raw);
     if (payload && payload.action === 'health') return jsonResponse_(health_());
     if (payload && ['version','getDiseases','getQuestions','evaluate'].includes(payload.action)) return jsonResponse_(publicLookup_(payload));
+    if (payload && payload.action === 'exchangeAdminLaunch') return jsonResponse_(exchangeAdminLaunch_(payload));
     if (!payload || !['adminStatus','adminDirectory'].includes(payload.action) || typeof payload.adminSessionProof !== 'string' || !payload.adminSessionProof || payload.adminSessionProof.length > 4096) throw Error('DENIED');
     authorizeAdmin_(payload.adminSessionProof);
     const id = PropertiesService.getScriptProperties().getProperty('UNDERWRITING_SHEET_ID');
@@ -56,6 +57,17 @@ function doPost(e) {
     }
     return jsonResponse_({success:true,counts});
   } catch (_) { return jsonResponse_({success:false,error:'UNAVAILABLE'}); }
+}
+function exchangeAdminLaunch_(payload) {
+  for (const key of ['launchTicket','launchNonce','browserProof']) if (typeof payload[key]!=='string' || !payload[key] || payload[key].length>4096) throw Error('DENIED');
+  const url=PropertiesService.getScriptProperties().getProperty('AVA_PLATFORM_ENDPOINT');
+  if (!url || !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)) throw Error('DENIED');
+  const response=UrlFetchApp.fetch(url,{method:'post',contentType:'application/json',muteHttpExceptions:true,payload:JSON.stringify({action:'exchangeAdminSession',appId:UNDERWRITING_APP_ID,launchTicket:payload.launchTicket,launchNonce:payload.launchNonce,browserProof:payload.browserProof})});
+  if (response.getResponseCode()!==200) throw Error('DENIED');
+  const result=JSON.parse(response.getContentText());
+  if (!result || result.success!==true || result.appId!==UNDERWRITING_APP_ID || result.contract!=='ava-admin-session-v1' || typeof result.adminSessionProof!=='string' || !result.adminSessionProof || result.adminSessionProof.length>4096 || !Number.isFinite(Date.parse(result.expiresAt)) || Date.parse(result.expiresAt)<=Date.now()) throw Error('DENIED');
+  authorizeAdmin_(result.adminSessionProof);
+  return {success:true,appId:UNDERWRITING_APP_ID,adminSessionProof:result.adminSessionProof,expiresAt:result.expiresAt,contract:'ava-admin-session-v1'};
 }
 function authorizeAdmin_(proof) {
   const url = PropertiesService.getScriptProperties().getProperty('AVA_PLATFORM_ENDPOINT');
@@ -309,6 +321,22 @@ function presentationQuestions_(release, diseaseIds) {
   return release.questions.filter(q=>diseaseIds.includes(q.diseaseId)).map(q=>({id:q.id,prompt:q.prompt,type:q.type,required:q.required,when:q.when,options:q.options.map(o=>o.indeterminate ? {label:o.label,value:o.value,indeterminate:true} : {label:o.label,value:o.value})}));
 }
 
+/** Customer-safe perspective text is maintained separately from rules. */
+function presentationPerspectives_(workbook, version, selected) {
+  if (!workbook.getSheetByName('醫生與核保角度')) return [];
+  const rows=sheetRows_(workbook,'醫生與核保角度',['疾病ID','醫生角度','保險公司角度','來源版本','PDF頁碼','狀態']);
+  const out=[];
+  for (const disease of selected) {
+    const matches=rows.filter(r=>r['疾病ID']===disease.id && r['來源版本']===version && r['狀態']==='已核實並啟用');
+    if (matches.length!==1) continue;
+    const row=matches[0], doctor=String(row['醫生角度']||'').trim(), insurer=String(row['保險公司角度']||'').trim(), page=String(row['PDF頁碼']||'').trim();
+    const m=/^PDF第([0-9]+)(?:[–-]([0-9]+))?頁$/.exec(page);
+    if (!m || +m[1]<1 || +m[1]>285 || (m[2] && (+m[2]<+m[1] || +m[2]>285)) || !doctor || !insurer || doctor.length>500 || insurer.length>500 || /[%％]/.test(doctor+insurer)) continue;
+    out.push({disease:disease.nameZh,doctor,insurer});
+  }
+  return out;
+}
+
 /** Public lookup intentionally returns only questions and simplified outcomes.
  * No rule predicates, source text, exceptions, loading percentages or health
  * answers are returned or persisted. Public access was chosen by the owner;
@@ -397,7 +425,7 @@ function publicLookup_(payload) {
       } else result=d.categories.map(category=>({category,outcome:'需進一步核保評估'}));
       for (const row of result) outcomes.push({category:multipleConditions?d.nameZh+' — '+row.category:row.category,outcome:labels[row.outcome] || '需個別核保評估'});
     }
-    return {success:true,version,outcomes,multipleConditions};
+    return {success:true,version,outcomes,multipleConditions,perspectives:presentationPerspectives_(workbook,version,selected)};
   }
   throw Error('INVALID');
 }

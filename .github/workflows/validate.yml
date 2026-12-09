@@ -17,6 +17,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check ui/admin.js
           node --check ui/pwa.js
           node --check ui/release.js
           node --check ui/user-edit.js

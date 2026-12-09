@@ -43,3 +43,11 @@ test('each lookup reads a Sheet tab only once and later requests see fresh edits
   assert.equal(c.publicLookup_({action:'getDiseases'}).diseases[1].nameZh,'Updated name');
   assert.ok(Object.values(reads).every(count=>count===2));
 });
+
+test('only active, version-matching, source-linked safe perspective fields are projected',()=>{
+ const t=conditionalFixture();t['醫生與核保角度']=[['疾病ID','醫生角度','保險公司角度','來源版本','PDF頁碼','狀態'],['d','Doctor example','Insurer example',v,'PDF第40頁',active],['d2','Unsafe 20%','Never present',v,'PDF第45頁',active]];
+ const c=setup(t),r=norm(c.publicLookup_({action:'evaluate',version:v,diseaseIds:['d','d2'],answers:{q:'yes'}}));
+ assert.deepEqual(r.perspectives,[{disease:'Example',doctor:'Doctor example',insurer:'Insurer example'}]);
+ assert.ok(!JSON.stringify(r).includes('PDF第40頁'));assert.ok(!JSON.stringify(r).includes('20%'));
+ t['醫生與核保角度'][1][5]='待核實';assert.deepEqual(norm(c.publicLookup_({action:'evaluate',version:v,diseaseIds:['d'],answers:{}})).perspectives,[]);
+});
