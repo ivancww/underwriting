@@ -16,6 +16,7 @@ jobs:
         run: |
           node --check app.js
           node --check ui/pwa.js
+          node --check ui/release.js
           node --check sw.js
           node --check ui/results.js
           node --check engine/evaluator.cjs

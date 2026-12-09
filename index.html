@@ -16,10 +16,11 @@
   <script src="ui/results.js" defer></script>
   <script src="app.js" defer></script>
   <script src="ui/pwa.js" defer></script>
+  <script src="ui/release.js" defer></script>
 </head>
 <body class="ava-front">
   <header class="topbar">
-    <div><strong>AVA Underwriting</strong> <small>v1.0.0 · 開發中</small></div>
+    <div><strong>AVA Underwriting</strong> <small><span id="app-version" data-version="1.0.0">v1.0.0</span> · 開發中</small></div>
     <a class="ava-button ava-button--secondary return" href="https://ivancww.github.io/avaplatform/">← 返回 AVA</a>
   </header>
   <main class="ava-container">
@@ -47,6 +48,7 @@
     </section>
     <section id="results" hidden></section>
   </main>
-  <footer class="ava-container"><button class="ava-button ava-button--subtle" id="admin" type="button">Admin</button><p id="admin-message" role="status" hidden>管理功能尚未啟用。</p></footer>
+  <footer class="ava-container"><button class="ava-button ava-button--subtle" id="admin" type="button">Admin</button><p id="admin-message" role="status" hidden>管理功能尚未啟用。</p> <button class="ava-button ava-button--subtle" id="release-history" type="button">更新紀錄</button></footer>
+  <dialog class="ava-card release-dialog" id="release-dialog" aria-labelledby="release-heading"><h2 id="release-heading">更新紀錄</h2><div data-notes></div><button class="ava-button ava-button--primary" type="button" data-release-action>關閉</button></dialog>
 </body>
 </html>

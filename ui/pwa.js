@@ -2,6 +2,7 @@
 (() => {
   if (!('serviceWorker' in navigator)) return;
   let reloaded = false;
+  window.addEventListener('ava-underwriting-update-start', () => { reloaded = true; });
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (reloaded || !navigator.serviceWorker.controller) return;
     reloaded = true;

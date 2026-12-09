@@ -21,3 +21,6 @@ footer { margin-top:var(--ava-gap-section); }
 .disease-option input { width:20px; height:20px; }
 .question-field { margin:20px 0; }
 #disease-form fieldset { border:0; padding:0; }
+
+.release-dialog { width: min(34rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); border: 0; margin: auto; overflow: auto; }
+.release-dialog::backdrop { background: rgb(16 30 45 / 0.55); }

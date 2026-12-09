@@ -1,0 +1,17 @@
+{
+  "appId": "underwriting",
+  "version": "1.0.0",
+  "releases": [
+    {
+      "id": "underwriting-v1.0.0",
+      "version": "1.0.0",
+      "date": "2026-12-09",
+      "title": "AVA 核保初版",
+      "changes": [
+        "按健康狀況顯示對應問題。",
+        "按不同保障顯示初步結果。"
+      ],
+      "published": false
+    }
+  ]
+}
