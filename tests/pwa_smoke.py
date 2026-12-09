@@ -9,6 +9,18 @@ import shutil
 from subprocess import check_output
 from playwright.sync_api import sync_playwright
 
+# The default handler uses whole-second mtimes for cache validation, but
+# staged revisions can intentionally be generated within the same second.
+class RevisionHandler(SimpleHTTPRequestHandler):
+    def send_head(self):
+        if 'If-Modified-Since' in self.headers:
+            del self.headers['If-Modified-Since']
+        return super().send_head()
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
 source = Path(__file__).resolve().parents[1]
 with TemporaryDirectory() as temporary:
     stage = Path(temporary)
@@ -22,7 +34,7 @@ with TemporaryDirectory() as temporary:
         return check_output(['node', str(source / 'scripts/build_shell.mjs'), str(root), str(staged_source)], text=True).strip()
     original = build()
     assert build() == original
-    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(SimpleHTTPRequestHandler, directory=str(root)))
+    server = ThreadingHTTPServer(('127.0.0.1', 0), partial(RevisionHandler, directory=str(root)))
     Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as play:
