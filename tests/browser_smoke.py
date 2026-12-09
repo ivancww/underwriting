@@ -55,6 +55,17 @@ try:
         assert page.evaluate('document.documentElement.dataset.avaTextSize') == 'large'
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.close()
+        page = browser.new_page()
+        page.add_init_script("Storage.prototype.setItem = function () {}; window.confirm = () => false;")
+        page.goto(base + '?avaEntry=user')
+        page.get_by_label('文字大小').select_option('large')
+        page.get_by_role('button', name='取消', exact=True).click()
+        assert page.get_by_label('文字大小').is_visible()
+        page.get_by_role('button', name='預覽', exact=True).click()
+        page.get_by_role('button', name='儲存到此裝置').click()
+        assert page.get_by_text('暫時未能儲存到此裝置，可取消後繼續。').is_visible()
+        assert page.get_by_role('button', name='儲存到此裝置').is_visible()
+        page.close()
         page = browser.new_page(viewport={'width': 375, 'height': 812})
         page.add_init_script("""window.AvaUnderwritingService = {
           directory: async () => [{id:'d1',nameZh:'Synthetic A'},{id:'d2',nameZh:'Synthetic B'}],

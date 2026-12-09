@@ -79,7 +79,7 @@
       if (mode!=='required') { acknowledge(); dialog.close(); return; }
       if (d.documentElement.dataset.avaAssessmentDirty==='true' && !w.confirm('更新會清除目前尚未完成的查閱答案。要繼續嗎？')) return;
       const target=readPublished(manifest)[0]?.version;
-      if (!target || get('sessionStorage',reloadKey)===target || !set('sessionStorage',reloadKey,target)) {
+      if (!target || get('sessionStorage',reloadKey)===target) {
         action.textContent='更新未完成，請稍後重開 App';return;
       }
       action.disabled=true;
@@ -88,12 +88,23 @@
         const sw=w.navigator.serviceWorker;
         if (sw?.controller) {
           const activated=new Promise(resolve=>sw.addEventListener('controllerchange',resolve,{once:true}));
-          await Promise.race([
-            sw.getRegistration().then(registration=>registration ? registration.update().then(()=>activated) : undefined),
-            new Promise(resolve=>w.setTimeout(resolve,3500))
+          const changed = await Promise.race([
+            sw.getRegistration().then(registration=>registration ? registration.update().then(async ()=>{
+              if (!registration.waiting && registration.installing) await new Promise((resolve,reject)=>{
+                const worker=registration.installing;
+                const check=()=>{if(worker.state==='installed') resolve(); else if(worker.state==='redundant') reject(Error('New shell failed'));};
+                worker.addEventListener('statechange',check); check();
+              });
+              if (!registration.waiting) throw Error('New shell is not ready');
+              registration.waiting.postMessage('ACTIVATE_PUBLISHED_SHELL');
+              return activated.then(()=>true);
+            }) : undefined),
+            new Promise(resolve=>w.setTimeout(()=>resolve(false),3500))
           ]);
+          if (!changed) throw Error('New shell activation timed out');
         }
-      } catch (_) { /* Navigation can still fetch the newest network shell. */ }
+        if (!set('sessionStorage',reloadKey,target)) throw Error('Cannot bound reload');
+      } catch (_) { action.disabled=false; action.textContent='更新未完成，請重試'; return; }
       w.location.reload();
     });
     history?.addEventListener('click', ()=>show('history',readPublished(manifest)));

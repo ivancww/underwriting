@@ -1,0 +1,10 @@
+{
+  "contractVersion": "1.0",
+  "appId": "underwriting",
+  "entries": {"frontend": true, "user": true, "admin": false},
+  "userEdit": {
+    "status": "supported",
+    "editableFields": ["presentation.text-size"],
+    "userStorage": "App-owned local text-size preference"
+  }
+}

@@ -6,6 +6,9 @@ if (!base || !/^[0-9a-f]{40}$/.test(base)) throw new Error('Require GitHub base 
 const draft=JSON.parse(readFileSync('app-release.json','utf8'));
 const match=/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/;
 if (!match.test(draft.version)) throw new Error('Invalid App semantic version');
+const html=readFileSync('index.html','utf8');
+if (!html.includes(`data-version="${draft.version}">v${draft.version}</span>`)) throw new Error('Visible version must match release manifest');
+if (draft.releaseId !== `underwriting@${draft.version}` || !Array.isArray(draft.releases) || !draft.releases.some(r=>r.id===`underwriting-v${draft.version}` && r.version===draft.version && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && r.title===draft.title && JSON.stringify(r.changes)===JSON.stringify(draft.changes))) throw new Error('Matching dated release notes required');
 const diff=execFileSync('git',['diff','--name-only',base,'HEAD'],{encoding:'utf8'}).split('\n');
 if (!diff.some(p=>SHELL_FILES.includes(p)||p.startsWith('gas/')||p.startsWith('engine/'))) process.exit(0);
 const tracked=execFileSync('git',['ls-tree','--name-only',base,'app-release.json'],{encoding:'utf8'}).trim();

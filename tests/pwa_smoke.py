@@ -61,6 +61,12 @@ with TemporaryDirectory() as temporary:
             revised = build()
             assert revised != original
             page.evaluate('navigator.serviceWorker.ready.then(r => r.update())')
+            for _ in range(150):
+                if page.evaluate("navigator.serviceWorker.getRegistration().then(r => !!r.waiting)"): break
+                page.wait_for_timeout(100)
+            else: raise AssertionError("new worker did not wait")
+            assert int(page.evaluate('sessionStorage.testLoads')) == old_loads
+            page.evaluate("navigator.serviceWorker.ready.then(r => r.waiting.postMessage('ACTIVATE_PUBLISHED_SHELL'))")
             page.wait_for_function('(oldLoads) => Number(sessionStorage.testLoads) > oldLoads', arg=old_loads, timeout=15000)
             page.wait_for_function("(revision) => caches.keys().then(keys => keys.includes('ava-underwriting-shell-' + revision))", arg=revised)
             new_loads = int(page.evaluate('sessionStorage.testLoads'))
