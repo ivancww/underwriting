@@ -7,7 +7,7 @@ function fixture(){return {
  '疾病提問':[['提問ID','疾病ID','來源版本','狀態']],
  '核保準則':[['規則ID','疾病ID','產品ID','條件','結果','來源版本','PDF頁碼','狀態'],['r','d','p','所有情況','個別考慮*',v,'PDF第40頁',active]],
  '產品分類':[['產品ID','名稱','來源版本','PDF頁碼','狀態'],['p','Product',v,'PDF第40頁',active]]};}
-function setup(t){const c=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:()=> 'sheet'})},SpreadsheetApp:{openById:()=>({getSheetByName:n=>{let rows=t[n];return rows?{getLastRow:()=>rows.length,getLastColumn:()=>rows[0].length,getDataRange:()=>({getValues:()=>rows})}:null;}})}});vm.runInContext(fs.readFileSync('gas/Code.gs','utf8'),c);return c;}
+function setup(t, reads = {}){const c=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:()=> 'sheet'})},SpreadsheetApp:{openById:()=>({getSheetByName:n=>{let rows=t[n];return rows?{getLastRow:()=>rows.length,getLastColumn:()=>rows[0].length,getDataRange:()=>({getValues:()=>{reads[n]=(reads[n]||0)+1;return rows;}})}:null;}})}});vm.runInContext(fs.readFileSync('gas/Code.gs','utf8'),c);return c;}
 const norm=x=>JSON.parse(JSON.stringify(x));
 test('source-checked universal individual result is usable without exposing rules',()=>{const c=setup(fixture());assert.deepEqual(norm(c.publicLookup_({action:'getDiseases'})),{success:true,version:v,diseases:[{id:'d',nameZh:'Example'}]});assert.deepEqual(norm(c.publicLookup_({action:'getQuestions',version:v,diseaseIds:['d']})),{success:true,version:v,questions:[]});const r=norm(c.publicLookup_({action:'evaluate',version:v,diseaseIds:['d'],answers:{}}));assert.deepEqual(r.outcomes,[{category:'Product',outcome:'需個別核保評估'}]);assert.ok(!JSON.stringify(r).includes('所有情況'));});
 test('unverified, conditional, unknown, mixed-result, stale or nonempty answer requests cannot disclose rules',()=>{for(const mutate of [t=>t['核保準則'][1][3]='conditional',t=>t['核保準則'][1][4]='標準',t=>t['核保準則'][1][7]='待核實',t=>t['疾病提問'].push(['q','d',v,'待核實'])]){const t=fixture();mutate(t);assert.deepEqual(norm(setup(t).publicLookup_({action:'getDiseases'})).diseases,[]);}const c=setup(fixture());assert.throws(()=>c.publicLookup_({action:'evaluate',version:v,diseaseIds:['d'],answers:{q:'sensitive'}}));assert.throws(()=>c.publicLookup_({action:'getQuestions',version:'stale',diseaseIds:['d']}));});
@@ -32,3 +32,14 @@ test('conditional lookup returns only questions and approved labels without sour
 test('one invalid disease does not hide an unrelated source-checked entry',()=>{const t=conditionalFixture();t['核保準則'][2][3]='invalid';const c=setup(t);assert.deepEqual(norm(c.publicLookup_({action:'getDiseases'})).diseases.map(d=>d.id),['d']);});
 
 test('percentage-bearing question or product label is never presented',()=>{for(const mutate of [t=>t['疾病提問'][1][2]='Loading 25%',t=>t['產品分類'][2][2]='Product 25%']){const t=conditionalFixture();mutate(t);const list=norm(setup(t).publicLookup_({action:'getDiseases'}));assert.deepEqual(list.diseases.map(d=>d.id),['d']);}});
+
+
+test('each lookup reads a Sheet tab only once and later requests see fresh edits',()=>{
+  const t=conditionalFixture(), reads={}, c=setup(t,reads);
+  assert.equal(c.publicLookup_({action:'getDiseases'}).diseases.length,2);
+  assert.ok(Object.keys(reads).length>=7);
+  assert.ok(Object.values(reads).every(count=>count===1));
+  t['疾病目錄'][2][2]='Updated name';
+  assert.equal(c.publicLookup_({action:'getDiseases'}).diseases[1].nameZh,'Updated name');
+  assert.ok(Object.values(reads).every(count=>count===2));
+});
