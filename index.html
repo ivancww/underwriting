@@ -15,6 +15,7 @@
   <script src="ui/assessment.js" defer></script>
   <script src="ui/results.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="ui/user-edit.js" defer></script>
   <script src="ui/pwa.js" defer></script>
   <script src="ui/release.js" defer></script>
 </head>
@@ -23,6 +24,20 @@
     <div><strong>AVA Underwriting</strong> <small><span id="app-version" data-version="1.0.0">v1.0.0</span> · 開發中</small></div>
     <a class="ava-button ava-button--secondary return" href="https://ivancww.github.io/avaplatform/">← 返回 AVA</a>
   </header>
+  <aside class="ava-container user-presentation" id="user-presentation" aria-label="版面設定" hidden>
+    <button class="ava-button ava-button--secondary" data-ui-edit type="button">編輯版面</button>
+    <form class="ava-card" hidden>
+      <label for="ava-text-size" class="ava-label">文字大小</label>
+      <select id="ava-text-size" class="ava-input"><option value="standard">標準</option><option value="large">加大</option></select>
+      <div class="user-presentation-actions">
+        <button class="ava-button ava-button--secondary" data-ui-preview type="button">預覽</button>
+        <button class="ava-button ava-button--secondary" data-ui-revise type="button" hidden>繼續編輯</button>
+        <button class="ava-button ava-button--primary" data-ui-save type="button" hidden>儲存到此裝置</button>
+        <button class="ava-button ava-button--subtle" data-ui-cancel type="button">取消</button>
+      </div>
+    </form>
+    <p role="status" aria-live="polite"></p>
+  </aside>
   <main class="ava-container">
     <div class="stepbar"><button class="ava-button ava-button--secondary" id="back" type="button" hidden>← 返回</button><span id="progress"></span></div>
     <section class="ava-card main-card" id="entry">

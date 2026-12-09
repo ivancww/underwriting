@@ -37,11 +37,29 @@ try:
         assert page.get_by_text('此功能尚未啟用').is_visible()
         assert not page.locator('#age').count()
         page.close()
-        page = browser.new_page()
+        page = browser.new_page(viewport={'width': 375, 'height': 812})
         page.goto(base + '?avaEntry=user')
-        assert page.get_by_text('此 App 暫不支援自訂銷售內容').is_visible()
         assert page.locator('#age').is_visible()
         assert page.get_by_role('link', name='← 返回 AVA').is_visible()
+        page.get_by_role('button', name='編輯版面').click()
+        page.get_by_label('文字大小').select_option('large')
+        page.get_by_role('button', name='預覽', exact=True).click()
+        assert page.evaluate('document.documentElement.dataset.avaTextSize') == 'large'
+        assert page.evaluate('localStorage.length') == 0
+        page.get_by_role('button', name='取消', exact=True).click()
+        assert page.evaluate('document.documentElement.dataset.avaTextSize') == 'standard'
+        page.get_by_role('button', name='編輯版面').click()
+        page.get_by_label('文字大小').select_option('large')
+        page.get_by_role('button', name='預覽', exact=True).click()
+        page.get_by_role('button', name='儲存到此裝置').click()
+        assert page.evaluate("JSON.parse(localStorage.getItem('ava:underwriting:user-presentation:v1'))") == {'textSize':'large'}
+        assert page.evaluate('localStorage.length') == 1
+        page.reload()
+        assert page.evaluate('document.documentElement.dataset.avaTextSize') == 'large'
+        page.goto(base+'?avaEntry=frontend')
+        assert page.get_by_role('button', name='編輯版面').count() == 0
+        assert page.evaluate('document.documentElement.dataset.avaTextSize') == 'large'
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.close()
         page = browser.new_page(viewport={'width': 375, 'height': 812})
         page.add_init_script("""window.AvaUnderwritingService = {
@@ -69,6 +87,6 @@ try:
         assert page.locator('#question-list').inner_text() == ''
         page.close()
         browser.close()
-        print('PASS: Chromium smoke checks at 8 emulated widths, back state, fail-closed entry, no local storage')
+        print('PASS: Chromium smoke checks at 8 emulated widths, back state, fail-closed Admin, User appearance preview/save/reopen, no health storage')
 finally:
     server.shutdown()

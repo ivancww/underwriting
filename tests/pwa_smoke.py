@@ -52,7 +52,7 @@ with TemporaryDirectory() as temporary:
             context.set_offline(True)
             page.goto(base + '?avaEntry=user')
             assert page.get_by_text('先了解你的基本資料').is_visible()
-            assert page.get_by_text('此 App 暫不支援自訂銷售內容').is_visible()
+            assert page.get_by_role('button', name='編輯版面').is_visible()
             context.set_offline(False)
             cached = page.evaluate("async () => (await Promise.all((await caches.keys()).filter(k => k.startsWith('ava-underwriting-shell-')).map(async k => (await (await caches.open(k)).keys()).map(r => r.url)))).flat()")
             assert cached and all('/macros/' not in url and '/api' not in url for url in cached)
@@ -83,6 +83,11 @@ with TemporaryDirectory() as temporary:
             page.wait_for_function("localStorage.getItem('ava:underwriting:observed-release') === '1.0.0'")
             assert page.get_by_role('dialog').count() == 0
 
+            page.get_by_role('button', name='編輯版面').click()
+            page.get_by_label('文字大小').select_option('large')
+            page.get_by_role('button', name='預覽', exact=True).click()
+            assert page.evaluate("localStorage.getItem('ava:underwriting:user-presentation:v1')") is None
+
             manifest['version'] = '1.0.1'
             manifest['releaseId'] = 'underwriting@1.0.1'
             manifest['title'] = 'Synthetic update'
@@ -96,10 +101,14 @@ with TemporaryDirectory() as temporary:
                                                        'data-version="1.0.1">v1.0.1'))
             build()
             page.evaluate("window.dispatchEvent(new Event('online'))")
+            page.get_by_text('有新版本。請先儲存或取消版面設定。').wait_for(state='visible')
+            assert page.get_by_role('dialog').count() == 0
+            page.get_by_role('button', name='儲存到此裝置').click()
             page.get_by_role('heading', name='必須更新').wait_for(state='visible')
             page.get_by_role('button', name='立即更新').click()
             page.wait_for_function("document.querySelector('#app-version').dataset.version === '1.0.1'")
             page.get_by_role('heading', name='更新通知').wait_for(state='visible')
+            assert page.evaluate('document.documentElement.dataset.avaTextSize') == 'large'
             page.get_by_role('button', name='了解，開始使用').click()
             page.reload()
             page.wait_for_load_state('networkidle')

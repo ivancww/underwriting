@@ -24,3 +24,8 @@ footer { margin-top:var(--ava-gap-section); }
 
 .release-dialog { width: min(34rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); border: 0; margin: auto; overflow: auto; }
 .release-dialog::backdrop { background: rgb(16 30 45 / 0.55); }
+
+html[data-ava-text-size="large"] { font-size: 112.5%; }
+.user-presentation { margin-top: var(--ava-gap-component); }
+.user-presentation-actions { margin-top: var(--ava-gap-component); display:flex; flex-wrap:wrap; gap:var(--ava-gap-component); }
+.user-presentation select { max-width:16rem; }

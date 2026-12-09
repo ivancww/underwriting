@@ -109,12 +109,16 @@
         manifest=raw;
         const state=updateMode(current,get('localStorage',observedKey),raw);
         if (state.kind==='baseline') set('localStorage',observedKey,current);
-        else if (state.kind==='required') show('required',state.notes);
+        else if (state.kind==='required') {
+          if(d.documentElement.dataset.avaUserEditDirty==='true') {
+            w.dispatchEvent(new Event('ava-underwriting-release-pending'));
+          } else show('required',state.notes);
+        }
         else if (state.kind==='noticed' && !dialog.open) show('noticed',state.notes);
       } catch (_) { /* Offline, blocked, or invalid: keep the last usable app shell. */ }
       finally { busy=false; }
     }
-    w.addEventListener('pageshow',check);w.addEventListener('focus',check);w.addEventListener('online',check);
+    w.addEventListener('pageshow',check);w.addEventListener('focus',check);w.addEventListener('online',check);w.addEventListener('ava-underwriting-user-editor-closed',check);
     w.addEventListener('offline',()=>{if (mode==='required') {mode='none';dialog.close();}});
     d.addEventListener('visibilitychange',()=>{if(d.visibilityState==='visible')check();});
     check();

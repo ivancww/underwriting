@@ -4,7 +4,7 @@ const PREFIX = 'ava-underwriting-shell-';
 try { importScripts('./shell-build.js'); } catch (_) { /* Development fallback. */ }
 const stamp = self.AVA_UNDERWRITING_SHELL_REVISION;
 const CACHE = PREFIX + (typeof stamp === 'string' && /^[0-9a-f]{40}$/.test(stamp) ? stamp : 'development');
-const SHELL = ['./','index.html','manifest.webmanifest','assets/tokens.css','assets/components.css','assets/frontend.css','assets/icon-192.png','assets/icon-512.png','style.css','ui/service.js','ui/assessment.js','ui/results.js','ui/pwa.js','ui/release.js','app.js'];
+const SHELL = ['./','index.html','manifest.webmanifest','assets/tokens.css','assets/components.css','assets/frontend.css','assets/icon-192.png','assets/icon-512.png','style.css','ui/service.js','ui/assessment.js','ui/results.js','ui/pwa.js','ui/release.js','ui/user-edit.js','app.js'];
 const allowed = new Set(SHELL.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(new URL(path, self.registration.scope), {cache:'reload'})))).then(() => self.skipWaiting()));

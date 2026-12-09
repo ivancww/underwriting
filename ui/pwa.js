@@ -1,10 +1,11 @@
 'use strict';
 (() => {
   if (!('serviceWorker' in navigator)) return;
-  let reloaded = false;
+  let reloaded = false, delayed = false;
   window.addEventListener('ava-underwriting-update-start', () => { reloaded = true; });
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
+  function activate() {
     if (reloaded || !navigator.serviceWorker.controller) return;
+    if (document.documentElement.dataset.avaUserEditDirty === 'true') { delayed = true; return; }
     reloaded = true;
     // A newly installed worker also claims an uncontrolled first visit; only
     // reload an already-controlled client when its active shell is replaced.
@@ -21,7 +22,9 @@
       location.reload();
     };
     navigator.serviceWorker.controller.postMessage('GET_SHELL_VERSION', [channel.port2]);
-  });
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', activate);
+  window.addEventListener('ava-underwriting-user-editor-closed', () => { if (delayed) activate(); });
   const wasControlled = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).then(registration => {
     const check = () => registration.update().catch(() => {});

@@ -64,11 +64,6 @@
   }
   const params = new URLSearchParams(location.search);
   if (params.get('avaEntry') === 'admin') { entry.replaceChildren(node('h1','此功能尚未啟用')); }
-  if (params.get('avaEntry') === 'user') {
-    const notice = node('p','此 App 暫不支援自訂銷售內容','ava-card');
-    notice.setAttribute('role','status');
-    entry.prepend(notice);
-  }
   document.querySelector('#basics')?.addEventListener('submit', event => {
     event.preventDefault(); if (!event.currentTarget.reportValidity()) return;
     show('directory'); loadDirectory();
