@@ -314,10 +314,34 @@ function presentationQuestions_(release, diseaseIds) {
  * answers are returned or persisted. Public access was chosen by the owner;
  * repeated queries can nevertheless reveal some underlying associations.
  */
+// A lookup tests each disease in isolation. Reuse the same tab values within
+// that request instead of calling Sheets again for every disease. Nothing is
+// retained between requests or placed in a shared cache.
+function requestWorkbook_(workbook) {
+  const tabs = new Map();
+  return {getSheetByName(name) {
+    if (tabs.has(name)) return tabs.get(name);
+    const sheet = workbook.getSheetByName(name);
+    if (!sheet) { tabs.set(name,null); return null; }
+    const rowCount = sheet.getLastRow(), colCount = sheet.getLastColumn();
+    let values;
+    const snapshot = {
+      getLastRow:() => rowCount,
+      getLastColumn:() => colCount,
+      getDataRange:() => ({getValues:() => {
+        if (values === undefined) values = sheet.getDataRange().getValues();
+        return values;
+      }})
+    };
+    tabs.set(name,snapshot);
+    return snapshot;
+  }};
+}
+
 function publicLookup_(payload) {
   const id = PropertiesService.getScriptProperties().getProperty('UNDERWRITING_SHEET_ID');
   if (!id) throw Error('INVALID');
-  const workbook = SpreadsheetApp.openById(id);
+  const workbook = requestWorkbook_(SpreadsheetApp.openById(id));
   const settings = sheetRows_(workbook,'系統設定',['設定','數值']).filter(r=>r['設定']==='啟用來源版本');
   if (settings.length !== 1 || typeof settings[0]['數值'] !== 'string' || !settings[0]['數值'].trim()) throw Error('INVALID');
   const version = settings[0]['數值'].trim();
