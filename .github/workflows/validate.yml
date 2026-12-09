@@ -15,6 +15,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check app.js
+          node --check ui/pwa.js
+          node --check sw.js
           node --check ui/results.js
           node --check engine/evaluator.cjs
           node --check engine/questions.cjs
