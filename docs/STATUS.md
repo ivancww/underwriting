@@ -2,7 +2,7 @@
 
 Target V1.0.0. This PR is a draft and is not ready to merge or deploy.
 
-The restricted workbook contains source-checked information for a subset of the original PDF. At the latest read on 9 December 2026, 15 directory entries and 185 lookup rows were active; 56 directory entries, 148 draft rows and 30 previously compared rows remained inactive. These counts describe entries and rows, not the number of whole PDF chapters completed. Original source text and detailed lookup rules stay in the restricted workbook.
+The restricted workbook contains source-checked information for a subset of the original PDF. At the latest read on 9 December 2026, 17 directory entries and 206 lookup rows were active; 54 directory entries, 148 draft rows and 30 previously compared rows remained inactive. These counts describe entries and rows, not the number of whole PDF chapters completed. Original source text and detailed lookup rules stay in the restricted workbook.
 
 Repository GAS exposes normal `version`, `getDiseases`, `getQuestions` and `evaluate` interfaces with no Admin proof, and projects presentation questions and simplified outcomes only. Public access was selected by the Product Owner; repeated requests can reveal associations. The code does not persist answers, while service-provider logging has not been audited. Protected Admin status and directory reads are separate; Admin write functionality and User Edit remain incomplete.
 
