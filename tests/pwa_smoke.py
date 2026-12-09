@@ -37,14 +37,18 @@ with TemporaryDirectory() as temporary:
             assert cached and all('/macros/' not in url and '/api' not in url for url in cached)
             old_loads = int(page.evaluate('sessionStorage.testLoads'))
             worker = root / 'sw.js'
-            worker.write_text(worker.read_text().replace('ava-underwriting-shell-v1.0.0-1', 'ava-underwriting-shell-v1.0.0-test2'))
+            worker.write_text(worker.read_text().replace('ava-underwriting-shell-v1.0.0-2', 'ava-underwriting-shell-v1.0.0-test2'))
             os.utime(worker, None)
             page.evaluate('navigator.serviceWorker.ready.then(r => r.update())')
             page.wait_for_function('(oldLoads) => Number(sessionStorage.testLoads) > oldLoads', arg=old_loads, timeout=15000)
             page.wait_for_function("caches.keys().then(keys => keys.includes('ava-underwriting-shell-v1.0.0-test2'))")
+            new_loads = int(page.evaluate('sessionStorage.testLoads'))
+            page.evaluate("navigator.serviceWorker.dispatchEvent(new Event('controllerchange'))")
+            page.wait_for_timeout(300)
+            assert int(page.evaluate('sessionStorage.testLoads')) == new_loads
             keys = page.evaluate('caches.keys()')
             assert 'unrelated-app' in keys
-            assert 'ava-underwriting-shell-v1.0.0-1' not in keys
+            assert 'ava-underwriting-shell-v1.0.0-2' not in keys
             browser.close()
             print('PASS: offline static shell, scoped cache cleanup, forced app-shell update')
     finally:

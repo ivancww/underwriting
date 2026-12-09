@@ -1,6 +1,6 @@
 'use strict';
 // Change this version with every app-shell release. Only this app's caches are managed.
-const CACHE = 'ava-underwriting-shell-v1.0.0-1';
+const CACHE = 'ava-underwriting-shell-v1.0.0-2';
 const PREFIX = 'ava-underwriting-shell-';
 const SHELL = ['./','index.html','manifest.webmanifest','assets/tokens.css','assets/components.css','assets/frontend.css','assets/icon-192.png','assets/icon-512.png','style.css','ui/service.js','ui/assessment.js','ui/results.js','ui/pwa.js','app.js'];
 const allowed = new Set(SHELL.map(path => new URL(path, self.registration.scope).href));
@@ -9,6 +9,9 @@ self.addEventListener('install', event => {
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith(PREFIX) && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+});
+self.addEventListener('message', event => {
+  if (event.data === 'GET_SHELL_VERSION' && event.ports && event.ports[0]) event.ports[0].postMessage(CACHE);
 });
 self.addEventListener('fetch', event => {
   const request = event.request;
