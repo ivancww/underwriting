@@ -77,6 +77,7 @@
     dialog.addEventListener('cancel', e=>{if(mode==='required')e.preventDefault();else acknowledge();});
     action.addEventListener('click', async ()=>{
       if (mode!=='required') { acknowledge(); dialog.close(); return; }
+      if (d.documentElement.dataset.avaAssessmentDirty==='true' && !w.confirm('更新會清除目前尚未完成的查閱答案。要繼續嗎？')) return;
       const target=readPublished(manifest)[0]?.version;
       if (!target || get('sessionStorage',reloadKey)===target || !set('sessionStorage',reloadKey,target)) {
         action.textContent='更新未完成，請稍後重開 App';return;

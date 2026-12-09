@@ -5,7 +5,7 @@
   window.addEventListener('ava-underwriting-update-start', () => { reloaded = true; });
   function activate() {
     if (reloaded || !navigator.serviceWorker.controller) return;
-    if (document.documentElement.dataset.avaUserEditDirty === 'true') { delayed = true; return; }
+    if (document.documentElement.dataset.avaUserEditDirty === 'true' || document.documentElement.dataset.avaAssessmentDirty === 'true') { delayed = true; return; }
     reloaded = true;
     // A newly installed worker also claims an uncontrolled first visit; only
     // reload an already-controlled client when its active shell is replaced.
@@ -25,6 +25,7 @@
   }
   navigator.serviceWorker.addEventListener('controllerchange', activate);
   window.addEventListener('ava-underwriting-user-editor-closed', () => { if (delayed) activate(); });
+  window.addEventListener('ava-underwriting-assessment-cleared', () => { if (delayed) activate(); });
   const wasControlled = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./sw.js', {updateViaCache:'none'}).then(registration => {
     const check = () => registration.update().catch(() => {});

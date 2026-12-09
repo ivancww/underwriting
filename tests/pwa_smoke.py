@@ -50,9 +50,8 @@ with TemporaryDirectory() as temporary:
             assert page.evaluate('!!navigator.serviceWorker.controller')
             page.evaluate("caches.open('unrelated-app')")
             context.set_offline(True)
-            page.goto(base + '?avaEntry=user')
-            assert page.get_by_text('先了解你的基本資料').is_visible()
-            assert page.get_by_role('button', name='編輯版面').is_visible()
+            page.goto(base + '?avaEntry=frontend')
+            assert page.get_by_text('選擇健康狀況').is_visible()
             context.set_offline(False)
             cached = page.evaluate("async () => (await Promise.all((await caches.keys()).filter(k => k.startsWith('ava-underwriting-shell-')).map(async k => (await (await caches.open(k)).keys()).map(r => r.url)))).flat()")
             assert cached and all('/macros/' not in url and '/api' not in url for url in cached)
@@ -83,7 +82,7 @@ with TemporaryDirectory() as temporary:
             page.wait_for_function("localStorage.getItem('ava:underwriting:observed-release') === '1.0.0'")
             assert page.get_by_role('dialog').count() == 0
 
-            page.get_by_role('button', name='編輯版面').click()
+            page.goto(base + '?avaEntry=user')
             page.get_by_label('文字大小').select_option('large')
             page.get_by_role('button', name='預覽', exact=True).click()
             assert page.evaluate("localStorage.getItem('ava:underwriting:user-presentation:v1')") is None

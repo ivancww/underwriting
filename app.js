@@ -17,7 +17,7 @@
   function show(name) {
     step = name;
     for (const [section, id] of [[entry,'entry'],[directory,'directory'],[questions,'questions'],[results,'results']]) section.hidden = id !== name;
-    back.hidden = name === 'entry';
+    back.hidden = name === 'entry' || name === 'directory';
     progress.textContent = ({entry:'',directory:'健康狀況',questions:'健康問題',results:'初步結果'})[name];
     const heading = document.querySelector('#' + name + ' h1');
     if (heading) { heading.tabIndex = -1; heading.focus({preventScroll:true}); }
@@ -40,6 +40,7 @@
       } else { input.type = q.type; if (q.type === 'number') input.step = 'any'; }
       if (Object.hasOwn(state.answers, q.id)) input.value = String(state.answers[q.id]);
       input.addEventListener('change', () => {
+        document.documentElement.dataset.avaAssessmentDirty = 'true';
         const value = input.value === '' ? '' : q.type === 'number' ? Number(input.value) : input.value;
         displayQuestions(assessment.answer(q.id, value));
       });
@@ -64,6 +65,7 @@
   }
   const params = new URLSearchParams(location.search);
   if (params.get('avaEntry') === 'admin') { entry.replaceChildren(node('h1','此功能尚未啟用')); }
+  else { show('directory'); loadDirectory(); }
   document.querySelector('#basics')?.addEventListener('submit', event => {
     event.preventDefault(); if (!event.currentTarget.reportValidity()) return;
     show('directory'); loadDirectory();
@@ -72,6 +74,7 @@
     event.preventDefault(); if (pending) return;
     const ids = Array.from(form.querySelectorAll('input[name="disease"]:checked'), x => x.value);
     if (!ids.length) { status.textContent = '請至少選擇一項健康狀況。'; return; }
+    document.documentElement.dataset.avaAssessmentDirty = 'true';
     const id = ++generation; pending = true; form.querySelector('button').disabled = true;
     try { const state = await assessment.select(ids); if (id !== generation) return; displayQuestions(state); show('questions'); }
     catch (_) { if (id === generation) status.textContent = unavailable; }
@@ -85,9 +88,11 @@
       const view = AvaUnderwritingResults.createResultsView(document, data, () => {
         ++generation;
         assessment = undefined; questionState = undefined;
+        document.documentElement.dataset.avaAssessmentDirty = 'false';
+        window.dispatchEvent(new Event('ava-underwriting-assessment-cleared'));
         list.replaceChildren(); qlist.replaceChildren(); results.replaceChildren();
         form.reset(); qform.reset(); document.querySelector('#basics')?.reset();
-        show('entry');
+        show('directory'); loadDirectory();
       });
       results.replaceChildren(view); show('results');
     } catch (_) { if (id === generation) qstatus.textContent = '暫時未能完成評估，請稍後再試。'; }

@@ -18,16 +18,10 @@ try:
             page = browser.new_page(viewport={'width': width, 'height': height})
             page.route('https://script.google.com/macros/s/**/exec', lambda route: route.fulfill(status=200, content_type='application/json', body='{"success":false,"error":"UNAVAILABLE"}'))
             page.goto(base, wait_until='networkidle')
-            assert page.get_by_text('先了解你的基本資料').is_visible()
+            assert page.get_by_text('選擇健康狀況').is_visible()
             assert page.get_by_role('link', name='← 返回 AVA').is_visible()
-            page.locator('#age').fill('40')
-            page.locator('#gender').select_option('female')
-            page.get_by_role('button', name='下一步').click()
             page.get_by_text('疾病目錄及核保準則尚未完成來源核對，暫時未能進行評估。').wait_for(state='visible')
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-            page.get_by_role('button', name='← 返回', exact=True).click()
-            assert page.locator('#age').input_value() == '40'
-            assert page.locator('#gender').input_value() == 'female'
             assert page.evaluate('localStorage.length') == 0
             page.get_by_role('button', name='Admin', exact=True).click()
             assert page.get_by_text('管理功能尚未啟用。').is_visible()
@@ -39,13 +33,13 @@ try:
         page.close()
         page = browser.new_page(viewport={'width': 375, 'height': 812})
         page.goto(base + '?avaEntry=user')
-        assert page.locator('#age').is_visible()
+        assert page.get_by_label('文字大小').is_visible()
         assert page.get_by_role('link', name='← 返回 AVA').is_visible()
-        page.get_by_role('button', name='編輯版面').click()
         page.get_by_label('文字大小').select_option('large')
         page.get_by_role('button', name='預覽', exact=True).click()
         assert page.evaluate('document.documentElement.dataset.avaTextSize') == 'large'
         assert page.evaluate('localStorage.length') == 0
+        page.once('dialog', lambda dialog: dialog.accept())
         page.get_by_role('button', name='取消', exact=True).click()
         assert page.evaluate('document.documentElement.dataset.avaTextSize') == 'standard'
         page.get_by_role('button', name='編輯版面').click()
@@ -68,8 +62,6 @@ try:
           evaluate: async payload => { window.submitted = payload; return {outcomes:[{category:'Synthetic',outcome:'個別核保評估'}]}; }
         };""")
         page.goto(base)
-        page.locator('#age').fill('40'); page.locator('#gender').select_option('female')
-        page.locator('#basics button').click()
         page.get_by_label('Synthetic A').check(); page.get_by_label('Synthetic B').check()
         page.locator('#disease-form button').click()
         page.get_by_label('Synthetic question').select_option('yes')
@@ -83,7 +75,7 @@ try:
         assert page.get_by_role('link', name='Medical').is_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.get_by_role('button', name='開始新評估').click()
-        assert page.locator('#age').input_value() == ''
+        assert page.locator('#age').count() == 0
         assert page.locator('#question-list').inner_text() == ''
         page.close()
         browser.close()
