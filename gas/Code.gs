@@ -42,12 +42,14 @@ function doPost(e) {
     if (payload && payload.action === 'health') return jsonResponse_(health_());
     if (payload && ['version','getDiseases','getQuestions','evaluate'].includes(payload.action)) return jsonResponse_(publicLookup_(payload));
     if (payload && payload.action === 'exchangeAdminLaunch') return jsonResponse_(exchangeAdminLaunch_(payload));
-    if (!payload || !['adminStatus','adminDirectory'].includes(payload.action) || typeof payload.adminSessionProof !== 'string' || !payload.adminSessionProof || payload.adminSessionProof.length > 4096) throw Error('DENIED');
-    authorizeAdmin_(payload.adminSessionProof);
+    if (!payload || !['adminStatus','adminDirectory','adminPerspectives','saveAdminPerspective'].includes(payload.action) || typeof payload.adminSessionProof !== 'string' || !payload.adminSessionProof || payload.adminSessionProof.length > 4096) throw Error('DENIED');
+    authorizeAdmin_(payload.adminSessionProof,payload.action==='saveAdminPerspective'?'official-write':'official-read');
     const id = PropertiesService.getScriptProperties().getProperty('UNDERWRITING_SHEET_ID');
     if (!id) throw Error('DENIED');
     const workbook = SpreadsheetApp.openById(id);
     if (payload.action === 'adminDirectory') return jsonResponse_({success:true,diseases:readVerifiedDirectory_(workbook)});
+    if (payload.action === 'adminPerspectives') return jsonResponse_({success:true,perspectives:readAdminPerspectives_(workbook)});
+    if (payload.action === 'saveAdminPerspective') return jsonResponse_(saveAdminPerspective_(workbook,payload));
     const counts = {};
     for (const name of UNDERWRITING_SHEETS) {
       const sheet = workbook.getSheetByName(name);
@@ -69,16 +71,46 @@ function exchangeAdminLaunch_(payload) {
   authorizeAdmin_(result.adminSessionProof);
   return {success:true,appId:UNDERWRITING_APP_ID,adminSessionProof:result.adminSessionProof,expiresAt:result.expiresAt,contract:'ava-admin-session-v1'};
 }
-function authorizeAdmin_(proof) {
+function authorizeAdmin_(proof, operation = 'official-read') {
   const url = PropertiesService.getScriptProperties().getProperty('AVA_PLATFORM_ENDPOINT');
   if (!url || !/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url)) throw Error('DENIED');
   const response = UrlFetchApp.fetch(url, {
     method:'post', contentType:'application/json', muteHttpExceptions:true,
-    payload:JSON.stringify({action:'verifyAdminSession',appId:UNDERWRITING_APP_ID,operation:'official-read',adminSessionProof:proof})
+    payload:JSON.stringify({action:'verifyAdminSession',appId:UNDERWRITING_APP_ID,operation,adminSessionProof:proof})
   });
   if (response.getResponseCode() !== 200) throw Error('DENIED');
   const result = JSON.parse(response.getContentText());
-  if (!result || result.success !== true || result.appId !== UNDERWRITING_APP_ID || result.contract !== 'ava-admin-session-v1' || result.operation !== 'official-read' || !Number.isFinite(Date.parse(result.expiresAt)) || Date.parse(result.expiresAt) <= Date.now()) throw Error('DENIED');
+  if (!result || result.success !== true || result.appId !== UNDERWRITING_APP_ID || result.contract !== 'ava-admin-session-v1' || result.operation !== operation || !Number.isFinite(Date.parse(result.expiresAt)) || Date.parse(result.expiresAt) <= Date.now()) throw Error('DENIED');
+}
+
+/** Official management is limited to existing verified presentation rows. */
+function readAdminPerspectives_(workbook) {
+  const rows=sheetRows_(workbook,'醫生與核保角度',['疾病ID','醫生角度','保險公司角度','來源版本','PDF頁碼','狀態']);
+  return rows.filter(r=>r['狀態']==='已核實並啟用').map(r=>({id:String(r['疾病ID']),doctor:String(r['醫生角度']),insurer:String(r['保險公司角度']),version:String(r['來源版本']),page:String(r['PDF頁碼'])}));
+}
+function saveAdminPerspective_(workbook,payload) {
+  const validText=x=>typeof x==='string' && x.trim()===x && x.length>0 && x.length<=500 && !/[%％]/.test(x) && !/^[=+\-@]/.test(x);
+  if (typeof payload.id!=='string' || !payload.id || payload.id.length>128 || !validText(payload.doctor) || !validText(payload.insurer) || !validText(payload.expectedDoctor) || !validText(payload.expectedInsurer) || typeof payload.version!=='string' || typeof payload.page!=='string') throw Error('INVALID');
+  const lock=LockService.getScriptLock();lock.waitLock(10000);
+  try {
+    const sheet=workbook.getSheetByName('醫生與核保角度');if(!sheet) throw Error('INVALID');
+    const rows=sheet.getDataRange().getValues(),header=rows[0].map(String),expected=['疾病ID','醫生角度','保險公司角度','來源版本','PDF頁碼','狀態'];
+    if(expected.some((x,i)=>header[i]!==x || header.filter(y=>y===x).length!==1)) throw Error('INVALID');
+    const matches=rows.map((r,i)=>({r,i})).filter(x=>x.i>0 && x.r[0]===payload.id && x.r[3]===payload.version && x.r[4]===payload.page && x.r[5]==='已核實並啟用');
+    if(matches.length!==1 || matches[0].r[1]!==payload.expectedDoctor || matches[0].r[2]!==payload.expectedInsurer) throw Error('CONFLICT');
+    const range=sheet.getRange(matches[0].i+1,2,1,2);
+    if(range.getFormulas()[0].some(Boolean)) throw Error('INVALID');
+    let saved;
+    try {
+      range.setValues([[payload.doctor,payload.insurer]]);SpreadsheetApp.flush();
+      saved=range.getValues()[0];if(saved[0]!==payload.doctor || saved[1]!==payload.insurer) throw Error('WRITE_FAILED');
+    } catch (error) {
+      // Avoid overwriting an unrelated concurrent edit when attempting rollback.
+      try {const current=range.getValues()[0];if(current[0]===payload.doctor && current[1]===payload.insurer){range.setValues([[payload.expectedDoctor,payload.expectedInsurer]]);SpreadsheetApp.flush();}} catch (_) { /* report failure; manual recovery may be required */ }
+      throw error;
+    }
+    return {success:true,perspective:{id:payload.id,doctor:saved[0],insurer:saved[1],version:payload.version,page:payload.page}};
+  } finally {lock.releaseLock();}
 }
 
 /** The administrative directory is not a customer-authentication mechanism. */
@@ -93,7 +125,7 @@ function readVerifiedDirectory_(workbook) {
   const idx = Object.fromEntries(required.map(name => [name,h.indexOf(name)]));
   const result = [], seen = new Set();
   for (const row of values.slice(1)) {
-    if (String(row[idx['狀態']]).trim() !== '已核實') continue;
+    if (!['已核實','已核實並啟用'].includes(String(row[idx['狀態']]).trim())) continue;
     const id = String(row[idx['疾病ID']] || '').trim();
     const name = String(row[idx['中文名稱']] || '').trim();
     const source = String(row[idx['來源版本']] || '').trim();
