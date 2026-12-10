@@ -25,7 +25,7 @@ source = Path(__file__).resolve().parents[1]
 with TemporaryDirectory() as temporary:
     stage = Path(temporary)
     root, staged_source = stage / 'publishable-shell', stage / 'source'
-    for name in ['index.html', 'app.js', 'style.css', 'sw.js', 'manifest.webmanifest', 'app-release.json', 'assets', 'ui']:
+    for name in ['index.html', 'app.js', 'style.css', 'sw.js', 'manifest.webmanifest', 'app-release.json', 'user-edit-capability.json', 'assets', 'ui']:
         item = source / name
         if not staged_source.exists():
             staged_source.mkdir()
