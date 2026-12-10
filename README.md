@@ -11,3 +11,7 @@ The installable app shell caches only static files. GAS requests, questions, ans
 Run `python3 -m http.server 3000`, then open `http://localhost:3000`. Run synthetic tests with `node --test tests/*.test.cjs`. Run the extraction safety tests with `python3 -m unittest discover -s tests -p test_extract_tables.py` (requires PyMuPDF). Browser smoke checks: `python3 tests/browser_smoke.py` and `python3 tests/pwa_smoke.py` (require Python Playwright and Chromium). Do not use real customer data while testing.
 
 See `docs/STATUS.md` and `docs/SECURITY-ARCHITECTURE.md` for release blockers and proposed trust boundaries. Design System CSS files are a snapshot of the canonical AVA Platform sources as inspected for this work.
+
+## Publication preparation
+
+The Pages workflow is manual (`workflow_dispatch`) and restricted to `main`; merging alone does not publish the App. Once the Product Owner approves publication, configure GitHub Pages to use GitHub Actions and run the workflow from `main`. The build creates dated published release metadata only in its deployment artifact, removes the draft label from that artifact, and generates the shell revision. The repository's draft metadata remains unpublished. Confirm the deployed URL, entry routes, release metadata and update behavior before coordinating the separate Platform release.
