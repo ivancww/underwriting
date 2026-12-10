@@ -7,3 +7,8 @@ test('User layer is a fixed nonclinical text size preference',()=>{
  assert.deepEqual(JSON.parse(encode('standard')),{textSize:'standard'});
  for(const bad of [{textSize:'large',medical:'not allowed'},'anything',null])assert.throws(()=>encode(bad));
 });
+
+test('directory title is local presentation data and rejects invalid input',()=>{
+ assert.deepEqual(JSON.parse(encode('large',' 健康狀況查閱 ')),{textSize:'large',directoryTitle:'健康狀況查閱'});
+ assert.throws(()=>encode('large','  '));assert.throws(()=>encode('large','x'.repeat(41)));
+});

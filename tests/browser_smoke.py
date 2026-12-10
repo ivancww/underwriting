@@ -44,13 +44,16 @@ try:
         assert page.evaluate('document.documentElement.dataset.avaTextSize') == 'standard'
         page.get_by_role('button', name='編輯版面').click()
         page.get_by_label('文字大小').select_option('large')
+        page.get_by_label('編輯此頁標題').fill('健康狀況查閱')
         page.get_by_role('button', name='預覽', exact=True).click()
+        assert page.get_by_role('heading', name='健康狀況查閱').is_visible()
         page.get_by_role('button', name='儲存到此裝置').click()
-        assert page.evaluate("JSON.parse(localStorage.getItem('ava:underwriting:user-presentation:v1'))") == {'textSize':'large'}
+        assert page.evaluate("JSON.parse(localStorage.getItem('ava:underwriting:user-presentation:v1'))") == {'textSize':'large','directoryTitle':'健康狀況查閱'}
         assert page.evaluate('localStorage.length') == 1
         page.reload()
         assert page.evaluate('document.documentElement.dataset.avaTextSize') == 'large'
         page.goto(base+'?avaEntry=frontend')
+        assert page.get_by_role('heading', name='健康狀況查閱').is_visible()
         assert page.get_by_role('button', name='編輯版面').count() == 0
         assert page.evaluate('document.documentElement.dataset.avaTextSize') == 'large'
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
