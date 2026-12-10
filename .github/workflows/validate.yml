@@ -1,0 +1,52 @@
+name: Validate synthetic prototypes
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  synthetic-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check ui/admin.js
+          node --check ui/pwa.js
+          node --check ui/release.js
+          node --check ui/user-edit.js
+          node --check sw.js
+          node --check ui/results.js
+          node --check engine/evaluator.cjs
+          node --check engine/questions.cjs
+      - name: Verify independent App semantic version progression
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check_release_version.mjs "$BASE_SHA"
+      - name: Run synthetic tests
+        run: node --test tests/*.test.cjs
+  render-synthetic-smokes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install browser QA dependencies
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Render synthetic browser flows
+        run: |
+          python tests/browser_smoke.py
+          python tests/pwa_smoke.py

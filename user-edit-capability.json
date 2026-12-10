@@ -1,0 +1,10 @@
+{
+  "contractVersion": "1.0",
+  "appId": "underwriting",
+  "entries": {"frontend": true, "user": true, "admin": true},
+  "userEdit": {
+    "status": "supported",
+    "editableFields": ["presentation.text-size", "presentation.directory-title"],
+    "userStorage": "App-owned local presentation preferences"
+  }
+}

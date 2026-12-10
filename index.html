@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1762a9">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon-192.png" type="image/png">
+  <title>AVA Underwriting</title>
+  <link rel="stylesheet" href="assets/tokens.css">
+  <link rel="stylesheet" href="assets/components.css">
+  <link rel="stylesheet" href="assets/frontend.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="ui/service.js" defer></script>
+  <script src="ui/assessment.js" defer></script>
+  <script src="ui/results.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="ui/admin.js" defer></script>
+  <script src="ui/user-edit.js" defer></script>
+  <script src="ui/pwa.js" defer></script>
+  <script src="ui/release.js" defer></script>
+</head>
+<body class="ava-front">
+  <header class="topbar">
+    <div><strong>AVA Underwriting</strong> <small><span id="app-version" data-version="1.0.0">v1.0.0</span> · 開發中</small></div>
+    <a class="ava-button ava-button--secondary return" href="https://ivancww.github.io/avaplatform/">← 返回 AVA</a>
+  </header>
+  <aside class="ava-container user-presentation" id="user-presentation" aria-label="版面設定" hidden>
+    <button class="ava-button ava-button--secondary" data-ui-edit type="button">編輯版面</button>
+    <form class="ava-card" hidden>
+      <label for="ava-text-size" class="ava-label">文字大小</label>
+      <select id="ava-text-size" class="ava-input"><option value="standard">標準</option><option value="large">加大</option></select>
+      <div class="user-presentation-actions">
+        <button class="ava-button ava-button--secondary" data-ui-preview type="button">預覽</button>
+        <button class="ava-button ava-button--secondary" data-ui-revise type="button" hidden>繼續編輯</button>
+        <button class="ava-button ava-button--primary" data-ui-save type="button" hidden>儲存到此裝置</button>
+        <button class="ava-button ava-button--subtle" data-ui-cancel type="button">取消</button>
+      </div>
+    </form>
+    <p role="status" aria-live="polite"></p>
+  </aside>
+  <main class="ava-container">
+    <div class="stepbar"><button class="ava-button ava-button--secondary" id="back" type="button" hidden>← 返回</button><span id="progress"></span></div>
+    <section class="ava-card main-card" id="entry">
+      <p class="eyebrow">初步核保</p>
+      <h1>開始查閱核保資訊</h1>
+      <form id="basics">
+        <button class="ava-button ava-button--primary" type="submit">下一步</button>
+      </form>
+    </section>
+    <section class="ava-card main-card" id="directory" hidden>
+      <p class="eyebrow">健康狀況</p>
+      <h1 id="directory-heading">選擇健康狀況</h1>
+      <label id="directory-heading-editor" class="ava-label" hidden>編輯此頁標題<input id="directory-heading-input" class="ava-input" maxlength="40" type="text"></label>
+      <p id="directory-status" role="status"></p>
+      <form id="disease-form" hidden><fieldset><legend>健康狀況</legend><div id="disease-list" class="disease-list"></div></fieldset><button class="ava-button ava-button--primary" type="submit">下一步</button></form>
+    </section>
+    <section class="ava-card main-card" id="questions" hidden>
+      <p class="eyebrow">健康問題</p><h1>請回答以下問題</h1>
+      <form id="question-form"><div id="question-list"></div><p id="question-status" role="status"></p><button class="ava-button ava-button--primary" type="submit">查看初步結果</button></form>
+    </section>
+    <section id="results" hidden></section>
+  </main>
+  <footer class="ava-container"><button class="ava-button ava-button--subtle" id="admin" type="button">Admin</button><p id="admin-message" role="status" hidden>管理功能尚未啟用。</p> <button class="ava-button ava-button--subtle" id="release-history" type="button">更新紀錄</button></footer>
+  <dialog class="ava-card release-dialog" id="release-dialog" aria-labelledby="release-heading"><h2 id="release-heading">更新紀錄</h2><div data-notes></div><button class="ava-button ava-button--primary" type="button" data-release-action>關閉</button></dialog>
+</body>
+</html>
